@@ -125,7 +125,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - The unfinished SFTP/FTPS/legacy FTP implementation has been moved off the active PR branch. It is preserved unchanged at `archive/pr31-file-transfer-2026-12-29`, commit `e8c232ba0e5cac65a13f8825d1e4c2885b9114ef`.
 - The PR branch contains only this status documentation change relative to `main`; no transfer implementation code is included in the active diff.
 - The archived implementation has not passed Android Gradle compilation, Robolectric/unit tests, lint, APK assembly, physical-device acceptance, controlled FTPS interoperability, or live SFTP interoperability across cbssh, SSHJ, and JSch.
-- Do not restore the archived code until the complete validation matrix has passed. CircleCI remains main-only; GitHub Actions remains manual-dispatch only.
+- Do not restore the archived code until the complete validation matrix has passed. CircleCI remains main-only; the Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
 
 ## SSH port forwarding (PR #32)
 
@@ -145,7 +145,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - Added edit/update support for saved forwarding rules and a host-selection path from the global Tunnels page.
 - Added tests for updating persisted rule identity and for waiting on all accepted relays during listener stop.
 - **Not executed:** Android Gradle compile, unit/Robolectric tests, lint, APK assembly, embedded SSHD integration test, live OpenSSH interoperability, and physical-device acceptance. Source additions are not execution evidence.
-- Run the embedded integration test with <code>gradle :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CircleCI remains main-only for APK production; GitHub Actions remains manual-dispatch only.
+- Run the embedded integration test with <code>gradle :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CircleCI remains main-only for APK production; the Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
 
 ### PR #32 integration-test expansion (2026-12-29)
 
