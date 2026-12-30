@@ -49,8 +49,8 @@ dependencies {
     // Bouncy Castle supplies Ed25519 consistently on Android API 29–32 as well as newer releases.
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // The three selectable SSH engines share the app-owned connection, identity, and host-trust boundaries.
-    implementation("org.connectbot.sshlib:sshlib:0.6.16")
-    implementation("org.connectbot:termlib:0.4.0")
+    implementation("org.connectbot.sshlib:sshlib:0.6.17")
+    implementation("org.connectbot:termlib:0.5.1")
     implementation("com.hierynomus:sshj:0.50.0")
     implementation("com.github.mwiede:jsch:2.28.10")
     // YubiKit provides foreground USB/NFC discovery and the raw CTAP2 FIDO2 protocol API.
@@ -64,5 +64,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.apache.sshd:sshd-core:2.21.0")
-    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
