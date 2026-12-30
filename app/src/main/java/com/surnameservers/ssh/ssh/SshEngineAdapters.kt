@@ -431,7 +431,24 @@ private class CbSshEngine : SshEngine {
         }
         val client = CbSshClient(config)
         try {
-            check(client.connect() is ConnectResult.Success) { "Could not establish SSH transport to ${request.host}." }
+            when (val result = client.connect()) {
+                ConnectResult.Success -> Unit
+                is ConnectResult.HostKeyRejected -> throw IllegalStateException(
+                    "CBSSH host key was rejected for ${request.host}:${request.port}.",
+                )
+                is ConnectResult.AlgorithmMismatch -> throw IllegalStateException(
+                    "CBSSH algorithm negotiation failed for ${request.host}:${request.port}: ${result.message}",
+                )
+                is ConnectResult.TransportError -> throw IllegalStateException(
+                    "CBSSH transport failed for ${request.host}:${request.port}: " +
+                        (result.cause.message ?: result.cause.javaClass.simpleName),
+                    result.cause,
+                )
+                is ConnectResult.ProtocolError -> throw IllegalStateException(
+                    "CBSSH protocol negotiation failed for ${request.host}:${request.port}: ${result.message}",
+                    result.cause,
+                )
+            }
             authenticateCbssh(client, request)
             val session = checkNotNull(client.openSession()) { "The server did not open an SSH session." }
             check(session.requestPty(request.terminalType, request.columns, request.rows)) {
