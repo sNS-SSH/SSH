@@ -64,7 +64,7 @@ The presence of an upstream algorithm or protocol capability is not evidence tha
 
 ## Verification status
 
-This branch has not had an Android Gradle build, lint, unit test execution, emulator test, or real SSH server/YubiKey test. Regression-test source now covers host identity normalization, but those tests have not been executed. The GitHub Actions quota restriction remains respected; CircleCI is configured for main-only builds. These adapters are experimental until build, CI, and device acceptance evidence is recorded.
+This branch has not had an Android Gradle build, lint, unit test execution, emulator test, or real SSH server/YubiKey test. Regression-test source now covers host identity normalization, but those tests have not been executed. CircleCI remains configured for main-only Android builds and APK production; the Android GitHub Actions workflow remains manual-dispatch only. The separate CodeQL workflow is the limited automatic GitHub Actions exception: it runs on pushes to `main`, pull requests targeting `main`, and weekly, for security analysis rather than APK production. These adapters are experimental until build, CI, and device acceptance evidence is recorded.
 
 Required release checks:
 
