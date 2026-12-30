@@ -41,8 +41,9 @@ The user completed an end-to-end connection to Nexus from the Android app: added
 
 ## CI workflow
 
-- CircleCI runs the Android CI workflow automatically on pushes to `main` only and produces the APK there; PR branches do not run this job. The Android GitHub Actions workflow is manual-dispatch only and is the route for checking a PR head when needed. Do not treat the absence of a PR-branch CircleCI job or APK as a failure.
-- The CircleCI Android SDK installation targets API 37.2 and build tools 36.0.0. A successful run on the current PR head is still required; configuration alone is not evidence of a passing build.
+- CircleCI runs the Android CI workflow automatically on pushes to `main` only and produces the APK there; PR branches do not run this job. The Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
+- The separate GitHub Actions CodeQL workflow runs automatically on pushes to `main`, pull requests targeting `main`, and a weekly schedule. It builds the app for Kotlin/Java security analysis only; it does not produce or upload an APK. This is the explicitly permitted automatic GitHub Actions exception to the Android CI quota restriction.
+- The CircleCI Android SDK installation targets API 37.2 and build tools 36.0.0. A successful Android CI run on the relevant commit is still required; configuration alone is not evidence of a passing build.
 
 ## Vault assignment recovery verification
 
@@ -93,7 +94,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - If a current build opens a v4 development database and downgrades to v3, it clears only journal and guard rows before SQLiteOpenHelper updates the version; host/group/membership data and schema columns are retained.
 - A regression test emulates a historical v3 SQLiteOpenHelper with no onDowngrade override and verifies it opens the database after the additive table is present.
 - reloadHosts() now reports whether the request generation actually published. Vault recovery reconciles selected-host state only after successful publication; superseded refreshes are surfaced as retryable errors.
-- CircleCI is intentionally main-only, so no PR-branch CircleCI result is expected. Use the manual GitHub Actions `workflow_dispatch` workflow to verify this PR head; Android build/test verification remains outstanding until that run completes.
+- CircleCI is intentionally main-only, so no PR-branch Android build result is expected. The Android GitHub Actions `workflow_dispatch` workflow remains the manual route for PR-head build/test verification. The separate CodeQL workflow runs automatically on pushes, pull requests, and its weekly schedule, but does not replace Android build/test verification.
 
 
 ## Legacy-client journal invalidation guard (PR #30, 2026-12-28)
@@ -124,7 +125,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - The unfinished SFTP/FTPS/legacy FTP implementation has been moved off the active PR branch. It is preserved unchanged at `archive/pr31-file-transfer-2026-12-29`, commit `e8c232ba0e5cac65a13f8825d1e4c2885b9114ef`.
 - The PR branch contains only this status documentation change relative to `main`; no transfer implementation code is included in the active diff.
 - The archived implementation has not passed Android Gradle compilation, Robolectric/unit tests, lint, APK assembly, physical-device acceptance, controlled FTPS interoperability, or live SFTP interoperability across cbssh, SSHJ, and JSch.
-- Do not restore the archived code until the complete validation matrix has passed. CircleCI remains main-only; GitHub Actions remains manual-dispatch only.
+- Do not restore the archived code until the complete validation matrix has passed. CircleCI remains main-only; the Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
 
 ## SSH port forwarding (PR #32)
 
@@ -144,7 +145,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - Added edit/update support for saved forwarding rules and a host-selection path from the global Tunnels page.
 - Added tests for updating persisted rule identity and for waiting on all accepted relays during listener stop.
 - **Not executed:** Android Gradle compile, unit/Robolectric tests, lint, APK assembly, embedded SSHD integration test, live OpenSSH interoperability, and physical-device acceptance. Source additions are not execution evidence.
-- Run the embedded integration test with <code>gradle :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CircleCI remains main-only for APK production; GitHub Actions remains manual-dispatch only.
+- Run the embedded integration test with <code>gradle :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CircleCI remains main-only for APK production; the Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
 
 ### PR #32 integration-test expansion (2026-12-29)
 
