@@ -1,0 +1,130 @@
+name: Android CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.3"
+          cache-provider: basic
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Verify Android SDK platform
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME/platforms/android-37.2"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+
+      - name: Audit application identity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          expected_id="com.surnameservers.ssh"
+
+          grep -R -n --include='*.gradle' --include='*.gradle.kts' \
+            'namespace[[:space:]]*=[[:space:]]*"com.surnameservers.ssh"' app
+
+          grep -R -n --include='*.gradle' --include='*.gradle.kts' \
+            'applicationId[[:space:]]*=[[:space:]]*"com.surnameservers.ssh"' app
+
+          grep -R -n --include='AndroidManifest.xml' \
+            'android:label="SSH"' app/src/main
+
+          grep -Fqx 'rootProject.name = "SSH"' settings.gradle.kts
+
+          grep -R -n --include='*.kt' \
+            '^package com\.surnameservers\.ssh' app/src/main
+
+          grep -R -n --include='*.kt' \
+            'import com\.surnameservers\.ssh' app/src/main
+
+          test -n "$(find app/src/main -name 'MainActivity.kt' -print -quit)"
+          test -n "$(find app/src/main -name 'SshApp.kt' -print -quit)"
+
+          echo "Application identity verified: $expected_id"
+
+      - name: Verify Kotlin package paths
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          while IFS= read -r file; do
+            package_name="$(sed -nE 's/^package[[:space:]]+([^[:space:]]+).*$/\1/p' "$file" | head -n1)"
+            [ -n "$package_name" ] || continue
+
+            expected_path="${package_name//./\/}"
+            source_root="${file%%/java/*}/java"
+
+            case "$file" in
+              */java/*|*/kotlin/*) ;;
+              *) continue ;;
+            esac
+
+            case "$file" in
+              */java/*) source_root="${file%%/java/*}/java" ;;
+              */kotlin/*) source_root="${file%%/kotlin/*}/kotlin" ;;
+            esac
+
+            actual_dir="$(dirname "$file")"
+            case "$actual_dir" in
+              *"/$expected_path") ;;
+              *)
+                echo "Package/path mismatch: $file declares $package_name"
+                exit 1
+                ;;
+            esac
+          done < <(git ls-files 'app/**/*.kt')
+
+      - name: Android lint
+        run: gradle --no-daemon :app:lintDebug
+
+      - name: Unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Assemble debug APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ssh-debug-apk
+#
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

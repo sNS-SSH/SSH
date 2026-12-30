@@ -1,0 +1,52 @@
+package com.surnameservers.ssh.ssh
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+
+class ForwardingJobLifecycleTest {
+    @Test
+    fun failedDirectionClosesItsPeerTransportImmediately() = runBlocking {
+        supervisorScope {
+            val closed = CompletableDeferred<Unit>()
+            val job = async {
+                throw IOException("stream failed")
+            }
+            job.closeTransportOnFailure { closed.complete(Unit) }
+
+            withTimeout(3_000) { closed.await() }
+            runCatching { job.await() }
+            assertTrue(closed.isCompleted)
+        }
+    }
+
+    @Test
+    fun normallyCompletedDirectionPreservesHalfClosedTransport() = runBlocking {
+        val closed = AtomicBoolean(false)
+        val job = async { }
+        job.await()
+        job.closeTransportOnFailure { closed.set(true) }
+
+        assertFalse(closed.get())
+    }
+
+    @Test
+    fun cancelledDirectionClosesItsPeerTransport() = runBlocking {
+        val closed = CompletableDeferred<Unit>()
+        val job = async { awaitCancellation() }
+        job.closeTransportOnFailure { closed.complete(Unit) }
+        job.cancelAndJoin()
+
+        withTimeout(3_000) { closed.await() }
+        assertTrue(closed.isCompleted)
+    }
+}

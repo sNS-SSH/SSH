@@ -1,0 +1,77 @@
+---
+format_version: '26'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: android
+
+app:
+  envs:
+  - PROJECT_LOCATION: "."
+    opts:
+      is_expand: false
+  - MODULE: app
+    opts:
+      is_expand: false
+  - VARIANT: debug
+    opts:
+      is_expand: false
+
+workflows:
+  build_apk:
+    summary: Run Android lint and unit tests, build the debug APK, and publish it as a Bitrise artifact.
+    description: Runs only for pushes to main. Uses the same pinned JDK and Gradle versions as the existing Android CI configuration.
+    steps:
+    - git-clone@8: {}
+    - script@1:
+        title: Install Android build prerequisites and verify
+        inputs:
+        - content: |-
+            set -euo pipefail
+
+            sudo apt-get update
+            sudo apt-get install -y openjdk-17-jdk-headless curl unzip
+
+            export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+            export PATH="$JAVA_HOME/bin:$PATH"
+            java -version
+
+            SDKMANAGER="$(command -v sdkmanager || find /opt -type f -name sdkmanager -print -quit)"
+            if [ -z "$SDKMANAGER" ]; then
+              echo "Android sdkmanager was not found."
+              exit 1
+            fi
+
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" \
+              "platform-tools" \
+              "platforms;android-37.2" \
+              "build-tools;36.0.0"
+
+            GRADLE_VERSION="9.9.3"
+            mkdir -p "$HOME/gradle"
+            curl --fail --location --silent --show-error \
+              "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" \
+              --output /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d "$HOME/gradle"
+
+            GRADLE="$HOME/gradle/gradle-${GRADLE_VERSION}/bin/gradle"
+            "$GRADLE" --version
+
+            "$GRADLE" --no-daemon --stacktrace \
+              :app:lintDebug \
+              :app:testDebugUnitTest \
+              :app:assembleDebug
+
+            APK_PATH="$BITRISE_SOURCE_DIR/app/build/outputs/apk/debug/app-debug.apk"
+            test -s "$APK_PATH"
+            echo "Verified APK artifact: $APK_PATH"
+    - deploy-to-bitrise-io@3:
+        inputs:
+        - deploy_path: "$BITRISE_SOURCE_DIR/app/build/outputs/apk/debug/app-debug.apk"
+    triggers:
+      push:
+      - branch: main
+
+meta:
+  bitrise.io:
+    stack: ubuntu-noble-24.04-bitrise-2025-android
+    machine_type_id: elite
