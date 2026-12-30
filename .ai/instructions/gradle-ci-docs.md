@@ -9,7 +9,7 @@ Preserve the documented baseline unless a change is intentionally reviewed:
 - JDK 17.
 - Gradle 9.9.3 in CI.
 - Android Gradle Plugin 9.5.3.
-- Kotlin Compose plugin 2.5.0.
+- Kotlin Compose plugin 2.4.20.
 - Compile SDK Android API 37.2.
 - Target SDK 36 pending Android 17 behavior review.
 - Minimum SDK 29.
