@@ -543,6 +543,10 @@ class PortForwardingEngineIntegrationTest {
             } else {
                 RejectAllForwardingFilter.INSTANCE
             }
+            // sshlib 0.6.17's ChaCha20Poly1305Cipher throws TransportException in the JVM
+            // test environment. Remove it from the server offer so all three engines fall back
+            // to an AES cipher, which works correctly under Robolectric.
+            cipherFactories = cipherFactories.filterNot { it.name == "chacha20-poly1305@openssh.com" }
         }
 
     private class EchoServer(private val banner: ByteArray? = null) : Closeable {
