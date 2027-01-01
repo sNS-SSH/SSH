@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withTimeout
+import org.apache.sshd.common.cipher.BuiltinCiphers
 import org.apache.sshd.server.SshServer
 import org.apache.sshd.server.forward.AcceptAllForwardingFilter
 import org.apache.sshd.server.forward.RejectAllForwardingFilter
@@ -531,6 +532,10 @@ class PortForwardingEngineIntegrationTest {
         allowForwarding: Boolean = true,
     ): SshServer =
         SshServer.setUpDefaultServer().apply {
+            // This suite exercises forwarding behavior across SSH engines, not cipher interoperability.
+            // Keep the embedded Apache SSHD fixture on AES-GCM rather than letting its ChaCha20
+            // implementation determine whether every forwarding integration test can run.
+            cipherFactories = listOf(BuiltinCiphers.aes256gcm, BuiltinCiphers.aes128gcm)
             host = "127.0.0.1"
             port = 0
             keyPairProvider = SimpleGeneratorHostKeyProvider(hostKeyPath)
