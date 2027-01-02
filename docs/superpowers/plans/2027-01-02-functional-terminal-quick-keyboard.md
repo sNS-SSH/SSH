@@ -43,14 +43,18 @@
 - Produces `TerminalQuickKey` definitions for the approved key rows and a dispatch method taking `TerminalEmulator` and `TerminalQuickKeyModifiers`.
 - Consumes the existing `TerminalEmulator`, `Terminal`, and shared `TerminalPage` APIs.
 
-- [ ] **Step 1: Write tests first** for modifier toggling/cancellation, combined bit masks, transient clearing, and the special/control-character key mappings.
+- [x] **Step 1: Write tests first** for modifier toggling/cancellation, combined bit masks, transient clearing, and the special/control-character key mappings.
 - [ ] **Step 2: Run the focused test** with `./gradlew :app:testDebugUnitTest --tests 'com.surnameservers.ssh.ui.TerminalQuickKeyboardTest'`; confirm the expected missing-symbol failures.
-- [ ] **Step 3: Implement** the modifier manager and key definitions/dispatch in `TerminalQuickKeyboard.kt`, using termlib's verified public APIs.
-- [ ] **Step 4: Integrate** app-level `rememberSaveable` setting state, wire the Settings switch, pass the manager to `Terminal`, and render the two horizontally scrollable rows below the weighted terminal while connected. Keep the terminal in the existing `imePadding` column so layout changes propagate through its existing resize callback.
-- [ ] **Step 5: Remove** the ConnectBot/libvterm informational caption from `TerminalPage`.
-- [ ] **Step 6: Update implementation status** to describe the feature as source-implemented but verification-pending until the Android checks and device acceptance complete.
+- [x] **Step 3: Implement** the modifier manager and key definitions/dispatch in `TerminalQuickKeyboard.kt`, using termlib's verified public APIs.
+- [x] **Step 4: Integrate** app-level `rememberSaveable` setting state, wire the Settings switch, pass the manager to `Terminal`, and render the two horizontally scrollable rows below the weighted terminal while connected. Keep the terminal in the existing `imePadding` column so layout changes propagate through its existing resize callback.
+- [x] **Step 5: Remove** the ConnectBot/libvterm informational caption from `TerminalPage`.
+- [x] **Step 6: Update implementation status** to describe the feature as source-implemented but verification-pending until the Android checks and device acceptance complete.
 - [ ] **Step 7: Run focused tests, then** `./gradlew spotlessCheck` (if configured), `./gradlew detekt` (if configured), `./gradlew :app:lintDebug`, `./gradlew :app:testDebugUnitTest`, and `./gradlew :app:assembleDebug`. Record unavailable tasks as NOT RUN; do not claim unexecuted checks.
 - [ ] **Step 8: Review the complete diff** for accidental changes and confirm all three engines still use the shared terminal page.
+
+
+
+**Execution evidence:** The test source was authored before the production implementation, but the focused red test could not be run because this environment has no local checkout or Gradle shell. Production source and tests are committed to the feature branch. All Gradle verification and device acceptance remain pending; do not treat source review as a passing test result.
 
 ## Final acceptance
 
