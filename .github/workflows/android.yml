@@ -1,6 +1,12 @@
 name: Android CI
 
 on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -90,16 +96,10 @@ jobs:
             [ -n "$package_name" ] || continue
 
             expected_path="${package_name//./\/}"
-            source_root="${file%%/java/*}/java"
 
             case "$file" in
               */java/*|*/kotlin/*) ;;
               *) continue ;;
-            esac
-
-            case "$file" in
-              */java/*) source_root="${file%%/java/*}/java" ;;
-              */kotlin/*) source_root="${file%%/kotlin/*}/kotlin" ;;
             esac
 
             actual_dir="$(dirname "$file")"
@@ -136,7 +136,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ssh-debug-apk
-#
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
