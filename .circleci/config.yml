@@ -54,7 +54,7 @@ jobs:
       - run:
           name: Lint, test, and assemble debug APK
           command: |
-            ./gradlew --no-daemon --stacktrace \
+            ./gradlew --no-daemon --continue --stacktrace \
               :app:lintDebug \
               :app:testDebugUnitTest \
               :app:assembleDebug
