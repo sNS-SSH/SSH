@@ -89,6 +89,39 @@ object SshEngineFactory {
     }
 }
 
+/** Cipher and extension ordering shared by the SSHJ adapter and its policy tests. */
+internal object SshjAlgorithmPolicy {
+    private val preferredCipherNames = listOf(
+        "aes256-gcm@openssh.com",
+        "aes128-gcm@openssh.com",
+        "chacha20-poly1305@openssh.com",
+        "aes256-ctr",
+        "aes192-ctr",
+        "aes128-ctr",
+    )
+
+    fun configure(config: DefaultConfig, requireHybridKex: Boolean) {
+        // Reorder only ciphers that SSHJ has already verified as available on this
+        // runtime. Preserve every other upstream cipher after the preferred list.
+        val availableCiphers = config.getCipherFactories()
+        val orderedCiphers = preferredCipherNames.mapNotNull { name ->
+            availableCiphers.firstOrNull { it.name == name }
+        } + availableCiphers.filterNot { it.name in preferredCipherNames }
+        config.setCipherFactories(orderedCiphers)
+
+        if (requireHybridKex) {
+            config.setKeyExchangeFactories(
+                listOf(
+                    MLKEM768X25519SHA256.Factory(),
+                    // This marker is not a negotiated KEX; it asks the server to send
+                    // RFC 8308 EXT_INFO (including server-sig-algs for RSA signatures).
+                    ExtInfoClientFactory(),
+                ),
+            )
+        }
+    }
+}
+
 /**
  * Owns every accepted SSHJ forwarded-tcpip channel and its destination socket for one remote rule.
  * Cancelling the remote listener prevents new channels; this registry closes already accepted ones.
@@ -762,34 +795,12 @@ private class SshjEngine : SshEngine {
             // The app deliberately avoids SSHJ's default global BouncyCastle registration.
             SecurityUtils.setRegisterBouncyCastle(false)
             val config = DefaultConfig()
-            // Reorder only ciphers that SSHJ has already verified as available on this
-            // runtime. Prefer AES-GCM, retain ChaCha20-Poly1305 as fallback, then preserve
-            // the remaining upstream compatibility order.
-            val preferredCipherNames = listOf(
-                "aes256-gcm@openssh.com",
-                "aes128-gcm@openssh.com",
-                "chacha20-poly1305@openssh.com",
-                "aes256-ctr",
-                "aes192-ctr",
-                "aes128-ctr",
-            )
-            val availableCiphers = config.getCipherFactories()
-            val orderedCiphers = preferredCipherNames.mapNotNull { name ->
-                availableCiphers.firstOrNull { it.name == name }
-            } + availableCiphers.filterNot { it.name in preferredCipherNames }
-            config.setCipherFactories(orderedCiphers)
             if (request.requireHybridKex) {
                 check(MLKEM768X25519SHA256.isSupported()) {
                     "This runtime cannot provide ML-KEM-768. Enable the explicit classical-KEX compatibility option for this host or use a runtime with ML-KEM support."
                 }
-                config.setKeyExchangeFactories(
-                    listOf(
-                        MLKEM768X25519SHA256.Factory(),
-                        // Preserve RFC 8308 server-sig-algs negotiation when restricting KEX.
-                        ExtInfoClientFactory(),
-                    ),
-                )
             }
+            SshjAlgorithmPolicy.configure(config, request.requireHybridKex)
             val client = SSHClient(config)
             client.addHostKeyVerifier(object : SshjHostKeyVerifier {
                 override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
