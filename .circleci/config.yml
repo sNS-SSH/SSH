@@ -18,7 +18,7 @@ jobs:
       - run:
           name: Verify JDK 17
           command: |
-            if ! java -version 2>&1 | grep -q 'version "17\.' || ! command -v javac >/dev/null 2>&1; then
+            if ! java -version 2>&1 | grep -q 'version "17\.' || ! javac -version 2>&1 | grep -q '17\.'; then
               sudo apt-get update
               sudo apt-get install -y openjdk-17-jdk-headless
             fi
@@ -29,8 +29,9 @@ jobs:
           name: Install Android API 37.2 build platform
           command: |
             SDKMANAGER="$(command -v sdkmanager || true)"
-            if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
-              SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            if [ -z "$SDKMANAGER" ]; then
+              SDK_ROOT="${ANDROID_HOME:-/opt}"
+              SDKMANAGER="$(find "$SDK_ROOT" /opt -type f -name sdkmanager -print -quit 2>/dev/null || true)"
             fi
             if [ ! -x "$SDKMANAGER" ]; then
               echo "Android sdkmanager was not found in the Android machine image."
