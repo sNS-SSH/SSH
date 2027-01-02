@@ -45,6 +45,39 @@ import kotlin.concurrent.thread
  */
 class PortForwardingEngineIntegrationTest {
     @Test
+    fun everyEngineInteroperatesWithChaCha20Poly1305Peer() = runBlocking {
+        val keyDirectory = Files.createTempDirectory("ssh-chacha-host-key")
+        val server = newSshServer(keyDirectory.resolve("hostkey.ser")).apply {
+            // Offer only ChaCha20-Poly1305 so a successful handshake proves that each
+            // client can negotiate and use it in both directions.
+            cipherFactories = listOf(BuiltinCiphers.cc20p1305_openssh)
+        }
+        try {
+            server.start()
+            for (engineId in supportedEngines) {
+                val session = connect(server.port, engineId)
+                val terminalOutput = Channel<ByteArray>(Channel.UNLIMITED)
+                val outputJob = launch {
+                    try {
+                        session.output.collect { terminalOutput.send(it) }
+                    } finally {
+                        terminalOutput.close()
+                    }
+                }
+                try {
+                    assertTerminalRoundTrip(session, terminalOutput, "$engineId-chacha20-poly1305")
+                } finally {
+                    outputJob.cancelAndJoin()
+                    session.close()
+                }
+            }
+        } finally {
+            runCatching { server.stop(true) }
+            keyDirectory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun everyEngineCarriesLocalRemoteAndSocksTrafficOverItsAuthenticatedSession() = runBlocking {
         val keyDirectory = Files.createTempDirectory("ssh-forwarding-host-key")
         val server = newSshServer(keyDirectory.resolve("hostkey.ser"))
