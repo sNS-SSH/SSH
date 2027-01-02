@@ -30,6 +30,35 @@ This file is the mandatory entry point for AI coding agents and automated contri
 - Keep changes focused. Do not refactor unrelated code or create speculative abstractions.
 - Never push directly to `main` or merge a pull request without explicit user authorization.
 
+## Mandatory linting and verification
+
+Before considering any code change complete:
+
+1. Inspect the affected code and identify applicable lint, formatting,
+   static-analysis, and test checks.
+2. Run the relevant checks using the repository's Gradle wrapper.
+3. Run formatting checks. Never silently reformat unrelated files.
+4. Fix violations introduced by the changes.
+5. Rerun all affected checks after making fixes.
+6. Review the final diff for accidental changes and suppressed warnings.
+
+For Android/Kotlin changes, the verification sequence is:
+
+- `./gradlew spotlessCheck` (once configured)
+- `./gradlew detekt` (if the Gradle task is configured)
+- `./gradlew :app:lintDebug`
+- `./gradlew :app:testDebugUnitTest`
+- `./gradlew :app:assembleDebug`
+
+Do not claim a check passed unless its command actually completed
+successfully.
+
+If a check cannot be executed, explicitly identify it as NOT RUN,
+explain why, and provide the evidence still available.
+
+Never weaken lint rules, tests, or static-analysis configuration merely
+to make a build pass. Any suppression must have a specific justification.
+
 ## Verification and CI
 
 - Use the checked-in Gradle Wrapper and the toolchain documented in `docs/building-debug-apk.md`.
