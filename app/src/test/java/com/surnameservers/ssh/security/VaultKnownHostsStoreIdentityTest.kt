@@ -27,7 +27,7 @@ class VaultKnownHostsStoreIdentityTest {
     @Test
     fun rejectsOutOfRangePorts() {
         assertThrows(IllegalArgumentException::class.java) {
-        VaultKnownHostsStore.canonicalHostIdentity("bastion.example.com:65536")
+            VaultKnownHostsStore.canonicalHostIdentity("bastion.example.com:65536")
         }
     }
 }
