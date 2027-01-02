@@ -26,6 +26,9 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            useJUnitPlatform()
+        }
     }
 
     compileOptions {
@@ -62,7 +65,11 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("io.ktor:ktor-io:3.3.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(platform("org.junit:junit-bom:5.14.2"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    // Robolectric's runner-based tests remain supported through JUnit Vintage during migration.
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.apache.sshd:sshd-core:2.21.0")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
