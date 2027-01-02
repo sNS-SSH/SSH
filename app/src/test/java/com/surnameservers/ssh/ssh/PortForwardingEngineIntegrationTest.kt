@@ -15,17 +15,21 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withTimeout
+import org.apache.sshd.common.cipher.BuiltinCiphers
 import org.apache.sshd.server.SshServer
 import org.apache.sshd.server.forward.AcceptAllForwardingFilter
 import org.apache.sshd.server.forward.RejectAllForwardingFilter
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider
 import org.apache.sshd.server.shell.ProcessShellFactory
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.io.Closeable
 import java.io.DataInputStream
 import java.net.InetAddress
@@ -43,6 +47,39 @@ import kotlin.concurrent.thread
  * These tests verify carried traffic, not merely that a local listener was opened.
  */
 class PortForwardingEngineIntegrationTest {
+    @Test
+    fun everyEngineInteroperatesWithChaCha20Poly1305Peer() = runBlocking {
+        val keyDirectory = Files.createTempDirectory("ssh-chacha-host-key")
+        val server = newSshServer(keyDirectory.resolve("hostkey.ser")).apply {
+            // Offer only ChaCha20-Poly1305 so a successful handshake proves that each
+            // client can negotiate and use it in both directions.
+            cipherFactories = listOf(BuiltinCiphers.cc20p1305_openssh)
+        }
+        try {
+            server.start()
+            for (engineId in supportedEngines) {
+                val session = connect(server.port, engineId)
+                val terminalOutput = Channel<ByteArray>(Channel.UNLIMITED)
+                val outputJob = launch {
+                    try {
+                        session.output.collect { terminalOutput.send(it) }
+                    } finally {
+                        terminalOutput.close()
+                    }
+                }
+                try {
+                    assertTerminalRoundTrip(session, terminalOutput, "$engineId-chacha20-poly1305")
+                } finally {
+                    outputJob.cancelAndJoin()
+                    session.close()
+                }
+            }
+        } finally {
+            runCatching { server.stop(true) }
+            keyDirectory.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun everyEngineCarriesLocalRemoteAndSocksTrafficOverItsAuthenticatedSession() = runBlocking {
         val keyDirectory = Files.createTempDirectory("ssh-forwarding-host-key")
@@ -143,6 +180,35 @@ class PortForwardingEngineIntegrationTest {
             echo.close()
             runCatching { server.stop(true) }
             keyDirectory.toFile().deleteRecursively()
+        }
+    }
+
+    // SSHJ may omit ChaCha20 on a clean JVM when the app disables provider registration.
+    @ParameterizedTest
+    @EnumSource(value = SshEngineId::class, names = ["CBSSH", "MWIEDE_JSCH"])
+    fun carriesLocalForwardOverChaCha20WithOpenSsh(engineId: SshEngineId) = runBlocking {
+        val port = System.getenv("SSH_TEST_CHACHA20_PORT")
+        assumeTrue(port != null, "Requires the loopback OpenSSH fixture configured with only ChaCha20-Poly1305")
+        val fingerprint = checkNotNull(System.getenv("SSH_TEST_CHACHA20_HOST_KEY")) {
+            "Set SSH_TEST_CHACHA20_HOST_KEY to the OpenSSH fixture's SHA256 host key fingerprint"
+        }
+        EchoServer().use { echo ->
+            val session = connect(
+                checkNotNull(port).toInt(),
+                engineId,
+                hostKeyApproval = HostKeyApproval { _, _, _, actual -> actual == fingerprint },
+            )
+            try {
+                val forward = session.startLocalPortForward("127.0.0.1", freePort(), "127.0.0.1", echo.port)
+                try {
+                    val bytes = payload(engineId, "chacha20-local")
+                    assertArrayEquals(echoed(bytes), exchange("127.0.0.1", forward.boundPort, bytes))
+                } finally {
+                    forward.stop()
+                }
+            } finally {
+                session.close()
+            }
         }
     }
 
@@ -304,7 +370,7 @@ class PortForwardingEngineIntegrationTest {
                     withTimeout(10_000) {
                         while (handles.any { it.isActive }) delay(25)
                     }
-                    handles.forEach { assertFalse("$engineId retained a forward after server disconnect", it.isActive) }
+                    handles.forEach { assertFalse(it.isActive, "$engineId retained a forward after server disconnect") }
                 } finally {
                     outputJob?.cancelAndJoin()
                     runCatching { session?.close() }
@@ -355,9 +421,9 @@ class PortForwardingEngineIntegrationTest {
                         val message = withTimeout(5_000) { observedError.await() }
                         val normalizedMessage = message.lowercase()
                         assertTrue(
-                            "$engineId reported an unrelated direct-tcpip failure: $message",
                             listOf("forward", "prohibit", "refus", "den", "reject")
                                 .any(normalizedMessage::contains),
+                            "$engineId reported an unrelated direct-tcpip failure: $message",
                         )
                         assertTerminalRoundTrip(session, terminalOutput, "$engineId-after-direct-denial")
                     } finally {
@@ -373,14 +439,14 @@ class PortForwardingEngineIntegrationTest {
                             echo.port,
                         )
                     }.exceptionOrNull()
-                    assertNotNull("$engineId accepted a server-denied remote listener", remoteFailure)
+                    assertNotNull(remoteFailure, "$engineId accepted a server-denied remote listener")
                     val remoteFailureText = generateSequence(remoteFailure) { it.cause }
                         .joinToString(" ") { it.toString() }
                         .lowercase()
                     assertTrue(
-                        "$engineId failed for a reason other than remote-forward denial: $remoteFailureText",
                         listOf("forward", "prohibit", "refus", "den", "reject")
                             .any(remoteFailureText::contains),
+                        "$engineId failed for a reason other than remote-forward denial: $remoteFailureText",
                     )
                     assertTerminalRoundTrip(session, terminalOutput, "$engineId-after-remote-denial")
                 } finally {
@@ -403,12 +469,12 @@ class PortForwardingEngineIntegrationTest {
             server.start()
             for (engineId in supportedEngines) {
                 val attempt = runCatching {
-                    connect(server.port, engineId, approveHostKey = false)
+                    connect(server.port, engineId, HostKeyApproval { _, _, _, _ -> false })
                 }
                 attempt.getOrNull()?.close()
                 assertNotNull(
-                    "$engineId accepted a host key that the user rejected",
                     attempt.exceptionOrNull(),
+                    "$engineId accepted a host key that the user rejected",
                 )
             }
         } finally {
@@ -429,14 +495,14 @@ class PortForwardingEngineIntegrationTest {
             socket.getInputStream().read()
         }
         assertEquals(
-            "$label accepted socket was not already at EOF when Stop returned",
             -1,
             firstByte,
+            "$label accepted socket was not already at EOF when Stop returned",
         )
     }
 
     private fun assertEqualsSocksSuccess(reply: ByteArray, label: String) {
-        assertTrue("$label SOCKS5 CONNECT was not accepted", reply[1].toInt() == 0)
+        assertTrue(reply[1].toInt() == 0, "$label SOCKS5 CONNECT was not accepted")
     }
 
     private suspend fun assertTerminalRoundTrip(
@@ -454,15 +520,15 @@ class PortForwardingEngineIntegrationTest {
             collected.toString()
         }
         assertTrue(
-            "The SSH session did not carry terminal traffic after a forwarding denial: $label",
             received.contains(marker),
+            "The SSH session did not carry terminal traffic after a forwarding denial: $label",
         )
     }
 
     private suspend fun connect(
         port: Int,
         engineId: SshEngineId,
-        approveHostKey: Boolean = true,
+        hostKeyApproval: HostKeyApproval = HostKeyApproval { _, _, _, _ -> true },
     ): SshInteractiveSession {
         val password = "integration-test-password".toCharArray()
         return try {
@@ -473,7 +539,7 @@ class PortForwardingEngineIntegrationTest {
                         port = port,
                         username = "integration",
                         credential = SshCredential.Password(password),
-                        hostKeyApproval = HostKeyApproval { _, _, _, _ -> approveHostKey },
+                        hostKeyApproval = hostKeyApproval,
                         requireHybridKex = false,
                     ),
                 )
@@ -531,6 +597,10 @@ class PortForwardingEngineIntegrationTest {
         allowForwarding: Boolean = true,
     ): SshServer =
         SshServer.setUpDefaultServer().apply {
+            // This suite exercises forwarding behavior across SSH engines, not cipher interoperability.
+            // Keep the embedded Apache SSHD fixture on AES-GCM rather than letting its ChaCha20
+            // implementation determine whether every forwarding integration test can run.
+            cipherFactories = listOf(BuiltinCiphers.aes256gcm, BuiltinCiphers.aes128gcm)
             host = "127.0.0.1"
             port = 0
             keyPairProvider = SimpleGeneratorHostKeyProvider(hostKeyPath)

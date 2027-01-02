@@ -26,6 +26,9 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            test.useJUnitPlatform()
+        }
     }
 
     compileOptions {
@@ -62,7 +65,13 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("io.ktor:ktor-io:3.3.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation(platform("org.junit:junit-bom:5.14.2"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    // Compile-time JUnit 4 API is still required by the two RobolectricTestRunner tests.
     testImplementation("junit:junit:4.13.2")
+    // Vintage executes those legacy Robolectric tests on the JUnit Platform.
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.apache.sshd:sshd-core:2.21.0")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

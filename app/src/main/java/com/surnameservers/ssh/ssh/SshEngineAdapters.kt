@@ -59,6 +59,7 @@ import com.hierynomus.sshj.userauth.fido.SecurityKeySignatureData
 import com.hierynomus.sshj.userauth.fido.SecurityKeySigner
 import net.schmizz.sshj.connection.channel.direct.Session.Shell as SshjShell
 import net.schmizz.sshj.transport.kex.MLKEM768X25519SHA256
+import com.hierynomus.sshj.transport.kex.ExtInfoClientFactory
 import net.schmizz.sshj.transport.verification.HostKeyVerifier as SshjHostKeyVerifier
 import org.connectbot.sshlib.AuthHandler
 import org.connectbot.sshlib.AuthPublicKey
@@ -85,6 +86,39 @@ object SshEngineFactory {
         SshEngineId.SSHJ -> SshjEngine()
         SshEngineId.MWIEDE_JSCH -> MwiedeJschEngine()
         SshEngineId.LIBSSH2 -> error("libssh2 is not one of the three supported JVM engines.")
+    }
+}
+
+/** Cipher and extension ordering shared by the SSHJ adapter and its policy tests. */
+internal object SshjAlgorithmPolicy {
+    private val preferredCipherNames = listOf(
+        "aes256-gcm@openssh.com",
+        "aes128-gcm@openssh.com",
+        "chacha20-poly1305@openssh.com",
+        "aes256-ctr",
+        "aes192-ctr",
+        "aes128-ctr",
+    )
+
+    fun configure(config: DefaultConfig, requireHybridKex: Boolean) {
+        // Reorder only ciphers that SSHJ has already verified as available on this
+        // runtime. Preserve every other upstream cipher after the preferred list.
+        val availableCiphers = config.getCipherFactories()
+        val orderedCiphers = preferredCipherNames.mapNotNull { name ->
+            availableCiphers.firstOrNull { it.name == name }
+        } + availableCiphers.filterNot { it.name in preferredCipherNames }
+        config.setCipherFactories(orderedCiphers)
+
+        if (requireHybridKex) {
+            config.setKeyExchangeFactories(
+                listOf(
+                    MLKEM768X25519SHA256.Factory(),
+                    // This marker is not a negotiated KEX; it asks the server to send
+                    // RFC 8308 EXT_INFO (including server-sig-algs for RSA signatures).
+                    ExtInfoClientFactory(),
+                ),
+            )
+        }
     }
 }
 
@@ -418,6 +452,11 @@ private class CbSshEngine : SshEngine {
             host = request.host
             port = request.port
             hostKeyVerifier = verifier
+            // Prefer AES-GCM for the default Android path. Keep OpenSSH ChaCha20-Poly1305
+            // available as a fallback, but don't make every session depend on that
+            // implementation when the peer supports AES-GCM.
+            encryptionAlgorithms = "aes256-gcm@openssh.com,aes128-gcm@openssh.com," +
+                "chacha20-poly1305@openssh.com,aes256-ctr,aes128-ctr"
             // Interactive host-key approval can legitimately take longer than a fixed handshake window.
             handshakeTimeoutMs = 0L
             kexAlgorithms = if (request.requireHybridKex) {
@@ -760,8 +799,8 @@ private class SshjEngine : SshEngine {
                 check(MLKEM768X25519SHA256.isSupported()) {
                     "This runtime cannot provide ML-KEM-768. Enable the explicit classical-KEX compatibility option for this host or use a runtime with ML-KEM support."
                 }
-                config.setKeyExchangeFactories(listOf(MLKEM768X25519SHA256.Factory()))
             }
+            SshjAlgorithmPolicy.configure(config, request.requireHybridKex)
             val client = SSHClient(config)
             client.addHostKeyVerifier(object : SshjHostKeyVerifier {
                 override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
@@ -1073,11 +1112,11 @@ private class MwiedeJschEngine : SshEngine {
             )
             session.setConfig(
                 "cipher.s2c",
-                "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr",
+                "aes256-gcm@openssh.com,aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr",
             )
             session.setConfig(
                 "cipher.c2s",
-                "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr",
+                "aes256-gcm@openssh.com,aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr",
             )
             session.setConfig(
                 "mac.s2c",

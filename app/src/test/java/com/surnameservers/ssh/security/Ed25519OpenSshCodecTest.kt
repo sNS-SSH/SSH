@@ -5,10 +5,10 @@ import java.util.Base64
 import java.security.KeyPairGenerator
 import java.security.Signature
 import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 
 class Ed25519OpenSshCodecTest {
     @Test
