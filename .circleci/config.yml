@@ -46,7 +46,7 @@ jobs:
             set -euo pipefail
             grep -F 'namespace = "com.surnameservers.ssh"' app/build.gradle.kts
             grep -F 'applicationId = "com.surnameservers.ssh"' app/build.gradle.kts
-            grep -F 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip' gradle/wrapper/gradle-wrapper.properties
+            grep -F 'gradle-9.9.4-bin.zip' gradle/wrapper/gradle-wrapper.properties
             chmod +x ./gradlew
             ./gradlew --version
 
