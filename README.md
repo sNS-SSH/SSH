@@ -75,12 +75,14 @@ Changing the application ID establishes a new Android application identity. Exis
 Build commands from the repository root:
 
 ```sh
+./gradlew spotlessCheck
+./gradlew spotlessApply
 ./gradlew :app:lintDebug
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
 ```
 
-CircleCI uses the checked-in Gradle Wrapper, caches Gradle dependencies, runs lint/unit tests/debug APK assembly in one Gradle invocation on its Android machine image, and uploads the debug APK and build reports. CircleCI runs on `main` only; GitHub Actions handles pull-request verification. API 37.2 is installed explicitly because the Android image's preinstalled SDK platforms do not include it. Do not invent a successful build result: check the actual CI run and, for platform-sensitive behavior, test on a supported GrapheneOS device.
+Spotless runs ktlint 2.0.0 against Kotlin source files and Gradle Kotlin scripts. Use `spotlessCheck` in CI and `spotlessApply` locally to format files. CircleCI uses the checked-in Gradle Wrapper, caches Gradle dependencies, runs formatting, lint/unit tests/debug APK assembly in one Gradle invocation on its Android machine image, and uploads the debug APK and build reports. CircleCI runs on `main` only; GitHub Actions handles pull-request verification. API 37.2 is installed explicitly because the Android image's preinstalled SDK platforms do not include it. Do not invent a successful build result: check the actual CI run and, for platform-sensitive behavior, test on a supported GrapheneOS device.
 
 ## Repository workflow
 
