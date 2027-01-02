@@ -59,6 +59,7 @@ import com.hierynomus.sshj.userauth.fido.SecurityKeySignatureData
 import com.hierynomus.sshj.userauth.fido.SecurityKeySigner
 import net.schmizz.sshj.connection.channel.direct.Session.Shell as SshjShell
 import net.schmizz.sshj.transport.kex.MLKEM768X25519SHA256
+import com.hierynomus.sshj.transport.kex.ExtInfoClientFactory
 import net.schmizz.sshj.transport.verification.HostKeyVerifier as SshjHostKeyVerifier
 import org.connectbot.sshlib.AuthHandler
 import org.connectbot.sshlib.AuthPublicKey
@@ -781,7 +782,13 @@ private class SshjEngine : SshEngine {
                 check(MLKEM768X25519SHA256.isSupported()) {
                     "This runtime cannot provide ML-KEM-768. Enable the explicit classical-KEX compatibility option for this host or use a runtime with ML-KEM support."
                 }
-                config.setKeyExchangeFactories(listOf(MLKEM768X25519SHA256.Factory()))
+                config.setKeyExchangeFactories(
+                    listOf(
+                        MLKEM768X25519SHA256.Factory(),
+                        // Preserve RFC 8308 server-sig-algs negotiation when restricting KEX.
+                        ExtInfoClientFactory(),
+                    ),
+                )
             }
             val client = SSHClient(config)
             client.addHostKeyVerifier(object : SshjHostKeyVerifier {
