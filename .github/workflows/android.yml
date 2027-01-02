@@ -111,11 +111,14 @@ jobs:
             esac
           done < <(git ls-files 'app/**/*.kt')
 
-      - name: Android lint
-        run: ./gradlew --no-daemon :app:lintDebug
-
-      - name: Unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+      # --continue makes Gradle finish independent tasks (including APK assembly)
+      # even when lint or tests fail. The job still exits non-zero on any failure.
+      - name: Build APK, lint, and run unit tests
+        run: |
+          ./gradlew --no-daemon --continue \
+            :app:assembleDebug \
+            :app:lintDebug \
+            :app:testDebugUnitTest
 
       - name: Upload unit-test reports
         if: always()
@@ -128,10 +131,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Assemble debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug
-
+      # Publish an APK whenever assembly succeeded, even if lint or tests failed.
       - name: Upload debug APK
+        if: always() && hashFiles('app/build/outputs/apk/debug/*.apk') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ssh-debug-apk
