@@ -108,10 +108,11 @@ jobs:
           done < <(git ls-files 'app/**/*.kt')
 
       # --continue makes Gradle finish independent tasks (including APK assembly)
-      # even when lint or tests fail. The job still exits non-zero on any failure.
-      - name: Build APK, lint, and run unit tests
+      # even when formatting, lint, or tests fail. The job still exits non-zero on any failure.
+      - name: Check formatting, build APK, lint, and run unit tests
         run: |
           ./gradlew --no-daemon --continue \
+            spotlessCheck \
             :app:assembleDebug \
             :app:lintDebug \
             :app:testDebugUnitTest
