@@ -7,7 +7,20 @@ run: |
     ARGS="$ARGS --tests $atom"
   done
   gradle --no-daemon --stacktrace :app:testDebugUnitTest $ARGS
+
+  # Gradle writes JUnit XML under its task output directory. Smarter Testing
+  # requires the reports to be copied into the per-run directory it provides.
+  GRADLE_REPORT_DIR="app/build/test-results/testDebugUnitTest"
+  CIRCLECI_REPORT_DIR="<< outputs.junit-directory >>"
+  mkdir -p "$CIRCLECI_REPORT_DIR"
+
+  if ! find "$GRADLE_REPORT_DIR" -maxdepth 1 -type f -name '*.xml' -print -quit | grep -q .; then
+    echo "Gradle did not produce JUnit XML reports in $GRADLE_REPORT_DIR"
+    exit 1
+  fi
+
+  find "$GRADLE_REPORT_DIR" -maxdepth 1 -type f -name '*.xml' -exec cp {} "$CIRCLECI_REPORT_DIR"/ \;
 outputs:
-  junit: app/build/test-results/testDebugUnitTest
+  junit-directory: app/build/test-results/circleci-smarter-testing
 options:
   store-test-results: true
