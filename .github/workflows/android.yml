@@ -112,6 +112,7 @@ jobs:
       - name: Build APK, lint, and run unit tests
         run: |
           ./gradlew --no-daemon --continue \
+            :app:detekt \
             :app:assembleDebug \
             :app:lintDebug \
             :app:testDebugUnitTest
