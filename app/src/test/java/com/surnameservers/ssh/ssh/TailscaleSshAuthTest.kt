@@ -13,21 +13,21 @@ class TailscaleSshAuthTest {
     @Test
     fun rejectsAlreadySuffixedUsernameToAvoidDoubleEncoding() {
         assertThrows(IllegalArgumentException::class.java) {
-        TailscaleSshAuth.username("ubuntu+password")
+            TailscaleSshAuth.username("ubuntu+password")
         }
     }
 
     @Test
     fun rejectsBlankUsername() {
         assertThrows(IllegalArgumentException::class.java) {
-        TailscaleSshAuth.username("   ")
+            TailscaleSshAuth.username("   ")
         }
     }
 
     @Test
     fun rejectsUsernameWithLeadingOrTrailingWhitespace() {
         assertThrows(IllegalArgumentException::class.java) {
-        TailscaleSshAuth.username(" ubuntu ")
+            TailscaleSshAuth.username(" ubuntu ")
         }
     }
 }
