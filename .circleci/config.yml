@@ -52,10 +52,11 @@ jobs:
             ./gradlew --version
 
       - run:
-          name: Lint, test, and assemble debug APK
+          name: Check formatting, lint, test, and assemble debug APK
           command: |
             set -o pipefail
             ./gradlew --no-daemon --continue --stacktrace \
+              spotlessCheck \
               :app:lintDebug \
               :app:testDebugUnitTest \
               :app:assembleDebug
