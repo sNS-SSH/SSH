@@ -1,0 +1,6 @@
+# Project-specific Detekt settings layered over the versioned default rules.
+# Keep default rules enabled; do not add broad source exclusions or a generated baseline.
+config:
+  validation: true
+  warningsAsErrors: false
+  excludes: '**/build/**,**/resources/**'
