@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("dev.detekt")
 }
 
 android {
@@ -74,4 +75,13 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.apache.sshd:sshd-core:2.21.0")
     testImplementation("org.robolectric:robolectric:4.18.1")
+}
+
+detekt {
+    toolVersion = "2.0.0-alpha.7"
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    allRules = false
+    ignoreFailures = false
+    basePath.set(projectDir)
 }
