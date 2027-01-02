@@ -932,8 +932,8 @@ private class SshjTerminalSession(
         // when the terminal output flow is not being collected by the UI.
         client.connection.transport.setDisconnectListener(
             DisconnectListener { _, _ ->
-                disconnectScope.launch {
-                    if (closed.compareAndSet(false, true)) {
+                if (closed.compareAndSet(false, true)) {
+                    disconnectScope.launch {
                         try {
                             withContext(NonCancellable + Dispatchers.IO) {
                                 stopTrackedForwarders(afterDisconnect = true)
@@ -1074,8 +1074,12 @@ private class SshjTerminalSession(
     }
 
     override val output: Flow<ByteArray> = channelFlow {
-        val stdout = launch(Dispatchers.IO) { pump(shell.inputStream, this@channelFlow::send) }
-        val stderr = launch(Dispatchers.IO) { pump(shell.errorStream, this@channelFlow::send) }
+        val stdout = launch(Dispatchers.IO) {
+            pump(shell.inputStream, this@channelFlow::send) { closed.get() }
+        }
+        val stderr = launch(Dispatchers.IO) {
+            pump(shell.errorStream, this@channelFlow::send) { closed.get() }
+        }
         try {
             stdout.join()
             stderr.join()
@@ -1418,7 +1422,11 @@ private class JschTerminalSession(
     }
 }
 
-private suspend fun pump(input: InputStream, emit: suspend (ByteArray) -> Unit) {
+private suspend fun pump(
+    input: InputStream,
+    emit: suspend (ByteArray) -> Unit,
+    isExpectedDisconnect: () -> Boolean = { false },
+) {
     val buffer = ByteArray(4096)
     try {
         while (true) {
@@ -1426,10 +1434,10 @@ private suspend fun pump(input: InputStream, emit: suspend (ByteArray) -> Unit) 
             if (count < 0) break
             if (count > 0) emit(buffer.copyOf(count))
         }
-    } catch (_: IOException) {
-        // SSH transport loss closes the library's blocking stream with an IOException.
-        // Terminal output is a byte flow, not an error channel; complete it and let the
-        // session's disconnect handling tear down forwarding resources.
+    } catch (failure: IOException) {
+        // An expected SSH transport disconnect completes terminal output normally. Preserve
+        // unrelated read failures so callers can still observe genuine I/O errors.
+        if (!isExpectedDisconnect()) throw failure
     } finally {
         buffer.fill(0)
         runCatching { input.close() }
