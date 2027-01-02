@@ -83,7 +83,4 @@ jobs:
 workflows:
   android-ci:
     jobs:
-      - android-build:
-          filters:
-            branches:
-              only: main
+      - android-build
