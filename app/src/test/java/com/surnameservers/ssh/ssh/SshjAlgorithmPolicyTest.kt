@@ -2,7 +2,7 @@ package com.surnameservers.ssh.ssh
 
 import net.schmizz.sshj.DefaultConfig
 import org.junit.jupiter.api.Test
-import kotlin.test.assertEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 
 class SshjAlgorithmPolicyTest {
     @Test
