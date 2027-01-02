@@ -3,6 +3,8 @@ package com.surnameservers.ssh.ssh
 import net.schmizz.sshj.DefaultConfig
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 
 class SshjAlgorithmPolicyTest {
     @Test
@@ -24,6 +26,18 @@ class SshjAlgorithmPolicyTest {
         val expectedPreferred = preferredNames.filter { it in originalNames }
         assertEquals(originalNames.toSet(), actualNames.toSet())
         assertEquals(expectedPreferred, actualNames.filter { it in preferredNames })
+    }
+
+    @Test
+    fun `classical key exchange excludes hybrid ML-KEM when compatibility mode is selected`() {
+        val config = DefaultConfig()
+
+        SshjAlgorithmPolicy.configure(config, requireHybridKex = false)
+
+        val actualNames = config.getKeyExchangeFactories().map { it.name }
+        assertFalse("mlkem768x25519-sha256" in actualNames)
+        assertTrue("curve25519-sha256" in actualNames)
+        assertTrue("ext-info-c" in actualNames)
     }
 
     @Test
