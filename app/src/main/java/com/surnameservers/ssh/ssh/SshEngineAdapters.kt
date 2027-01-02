@@ -702,8 +702,8 @@ private class CbsshTerminalSession(
 
     override suspend fun close() {
         if (!closed.compareAndSet(false, true)) return
-        disconnectMonitor.cancelAndJoin()
         withContext(NonCancellable + Dispatchers.IO) {
+            disconnectMonitor.cancelAndJoin()
             stopTrackedForwarders()
             try {
                 session.close()
