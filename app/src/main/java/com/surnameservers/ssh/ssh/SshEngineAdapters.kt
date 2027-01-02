@@ -65,7 +65,6 @@ import net.schmizz.sshj.connection.channel.direct.Session.Shell as SshjShell
 import net.schmizz.sshj.transport.kex.MLKEM768X25519SHA256
 import com.hierynomus.sshj.transport.kex.ExtInfoClientFactory
 import net.schmizz.sshj.transport.DisconnectListener
-import net.schmizz.sshj.common.DisconnectReason
 import net.schmizz.sshj.transport.verification.HostKeyVerifier as SshjHostKeyVerifier
 import org.connectbot.sshlib.AuthHandler
 import org.connectbot.sshlib.AuthPublicKey
@@ -1422,6 +1421,10 @@ private suspend fun pump(input: InputStream, emit: suspend (ByteArray) -> Unit) 
             if (count < 0) break
             if (count > 0) emit(buffer.copyOf(count))
         }
+    } catch (_: IOException) {
+        // SSH transport loss closes the library's blocking stream with an IOException.
+        // Terminal output is a byte flow, not an error channel; complete it and let the
+        // session's disconnect handling tear down forwarding resources.
     } finally {
         buffer.fill(0)
         runCatching { input.close() }
