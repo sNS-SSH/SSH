@@ -314,6 +314,8 @@ fun SshApp() {
     }
     var selectedHostId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedHost by remember { mutableStateOf<HostDraft?>(null) }
+    var quickKeyboardEnabled by rememberSaveable { mutableStateOf(true) }
+    val terminalQuickKeyModifiers = remember { TerminalQuickKeyModifiers() }
     var terminalSession by remember { mutableStateOf<SshInteractiveSession?>(null) }
     var terminalHostId by remember { mutableStateOf<String?>(null) }
     var activePortForwarders by remember { mutableStateOf<Map<String, SshPortForwardHandle>>(emptyMap()) }
@@ -400,6 +402,7 @@ fun SshApp() {
                     terminalSession = null
                     terminalHostId = null
                     activePortForwarders = emptyMap()
+                    terminalQuickKeyModifiers.clearTransients()
                     terminalError = failure.message ?: "The terminal connection was lost."
                     terminalStatus = "Connection lost"
                 }
@@ -592,6 +595,7 @@ fun SshApp() {
     fun navigate(target: Page) { if (stack.lastOrNull() != target) stack.add(target) }
 
     fun disconnectTerminal() {
+        terminalQuickKeyModifiers.clearTransients()
         terminalConnectJob?.cancel()
         terminalConnectJob = null
         terminalConnecting = false
@@ -690,6 +694,7 @@ fun SshApp() {
     }
 
     fun connectHost(host: HostDraft) {
+        terminalQuickKeyModifiers.clearTransients()
         if (terminalConnectJob?.isActive == true) return
         if (terminalSession != null) {
             terminalError = "A terminal session is already active. Disconnect it before connecting to another host."
@@ -1319,7 +1324,11 @@ fun SshApp() {
                     modifier = Modifier.padding(padding)
                 )
                 Page.TERMINAL_APPEARANCE -> TerminalAppearancePage(terminalTheme, onSelect = { terminalTheme = it }, modifier = Modifier.padding(padding))
-                Page.QUICK_KEYBOARD -> QuickKeyboardPage(Modifier.padding(padding))
+                Page.QUICK_KEYBOARD -> QuickKeyboardPage(
+                    enabled = quickKeyboardEnabled,
+                    onEnabledChange = { quickKeyboardEnabled = it },
+                    modifier = Modifier.padding(padding),
+                )
                 Page.COMMAND_LIBRARY -> CommandLibraryPage(::navigate, Modifier.padding(padding))
                 Page.EDITOR -> EditorPage(Modifier.padding(padding))
                 Page.BACKUP -> BackupPage(Modifier.padding(padding))
@@ -1440,6 +1449,8 @@ fun SshApp() {
                     isConnected = terminalSession != null,
                     isConnecting = terminalConnecting,
                     terminalEmulator = terminalEmulator,
+                    quickKeyboardEnabled = quickKeyboardEnabled,
+                    quickKeyModifiers = terminalQuickKeyModifiers,
                     onConnect = { selectedHost?.let(::connectHost) },
                     onDisconnect = ::disconnectTerminal,
                     modifier = Modifier.padding(padding),
@@ -2229,6 +2240,8 @@ private fun TerminalPage(
     isConnected: Boolean,
     isConnecting: Boolean,
     terminalEmulator: TerminalEmulator,
+    quickKeyboardEnabled: Boolean,
+    quickKeyModifiers: TerminalQuickKeyModifiers,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2271,10 +2284,14 @@ private fun TerminalPage(
                 showSoftKeyboard = isConnected,
                 backgroundColor = Color(0xFF101810),
                 foregroundColor = Color(0xFFE2E8E0),
+                modifierManager = quickKeyModifiers,
             )
         }
-        if (!imeVisible) {
-            Caption("ConnectBot libvterm terminal with scrollback, VT/ANSI rendering, selection, and terminal keyboard input.")
+        if (isConnected && quickKeyboardEnabled) {
+            TerminalQuickKeyStrip(
+                emulator = terminalEmulator,
+                modifiers = quickKeyModifiers,
+            )
         }
     }
 }
@@ -3032,20 +3049,45 @@ private fun TerminalAppearancePage(selected: String, onSelect: (String) -> Unit,
 }
 
 @Composable
-private fun QuickKeyboardPage(modifier: Modifier = Modifier) {
-    val keys = listOf("Tab", "Esc", "Ctrl", "Alt", "Shift", "↑", "↓", "←", "→", "Home", "End", "PgUp", "PgDn", "Del", "Ctrl+C", "Ctrl+D", "Ctrl+Z")
-    var preset by remember { mutableStateOf("General SSH") }
-    var enabled by remember { mutableStateOf(true) }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PageIntro("Quick keyboard", "A configurable strip above the Android keyboard. One or two rows, with paging for additional keys.") }
-        item { SettingRow("Show quick keyboard", "Disable if your keyboard already provides these keys.", enabled) { enabled = it } }
-        item { ChoiceRow("Layout preset", preset, listOf("General SSH", "Vim User", "Shell Power User", "Minimal", "Custom")) { preset = it } }
-        item { SectionLabel("Preview · two rows maximum") }
-        item { Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            keys.take(9).chunked(5).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { key -> FilterChip(selected = false, onClick = {}, label = { Text(key) }) } } }
-            Text("‹   More keys   ›", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall)
-        } } }
-        item { Caption("The preview controls are not connected to a terminal yet. Saved sudo-password insertion, when implemented, will never use the system clipboard.") }
+private fun QuickKeyboardPage(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            PageIntro(
+                "Quick keyboard",
+                "Show compact terminal keys while connected. The terminal resizes to make room for them and the Android keyboard.",
+            )
+        }
+        item {
+            SettingRow(
+                "Show quick keyboard",
+                "Provides Escape, Tab, modifiers, navigation, and common Ctrl shortcuts.",
+                enabled,
+                onEnabledChange,
+            )
+        }
+        item { SectionLabel("Keys") }
+        item {
+            Text(
+                "Esc · Tab · Ctrl · Alt · Shift · ↑ · Home · End",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        item {
+            Text(
+                "Ctrl+C · Ctrl+D · Ctrl+Z · ← · ↓ · → · PgUp · PgDn · Del",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 

@@ -150,6 +150,7 @@ class PortForwardingEngineIntegrationTest {
                         assertArrayEquals(
                             echoed(payload(engineId, "remote")),
                             exchange("127.0.0.1", remote.boundPort, payload(engineId, "remote")),
+                            "$engineId remote forwarding must preserve the reverse stream after client half-close",
                         )
                     } finally {
                         remote.stop()

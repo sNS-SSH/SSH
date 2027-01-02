@@ -22,7 +22,7 @@ The user completed an end-to-end connection to Nexus from the Android app: added
 | Translucence and glow | Implemented; device verification pending | Translucent scaffold, app bar, navigation, and container surfaces blend over an opaque theme background with profile-colored glow. The activity deliberately remains opaque: no cross-app or wallpaper blur/reveal is requested, preserving privacy and predictable window composition. |
 | Custom accent | Superseded by custom color profiles | The custom editor now covers primary, secondary, tertiary, background, and surface roles rather than accent alone. |
 | Terminal themes | Deferred from current settings flow | Existing terminal-theme preview code is retained but is not linked from Settings; applying theme settings to termlib remains deferred. |
-| Quick keyboard | Implemented, preview-only | Layout presets and preview; no terminal event wiring. |
+| Quick keyboard | Implemented in shared live terminal; verification pending | App-level saveable visibility setting; two horizontally scrollable key rows; one-shot Ctrl/Alt/Shift modifiers; native termlib special-key and Ctrl+C/D/Z dispatch; shared terminal layout reflows and resizes through the existing PTY callback. Source and unit tests are present on the feature branch. Gradle tests, Android Lint, APK assembly, and device validation have NOT RUN. |
 | Command library | Implemented, preview-only | Searchable sample commands; no persistence or terminal insertion/execution. |
 | Remote editor | Implemented, preview-only | Local mock surface; no remote reads/writes or syntax engine. |
 | Backup and QR transfer | Implemented, preview-only | Selective checklist and explanatory UI; no cryptographic export/import or QR transfer. |

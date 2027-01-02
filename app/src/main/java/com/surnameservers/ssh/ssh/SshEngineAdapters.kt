@@ -6,6 +6,7 @@ import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
@@ -63,6 +64,7 @@ import com.hierynomus.sshj.userauth.fido.SecurityKeySigner
 import net.schmizz.sshj.connection.channel.direct.Session.Shell as SshjShell
 import net.schmizz.sshj.transport.kex.MLKEM768X25519SHA256
 import com.hierynomus.sshj.transport.kex.ExtInfoClientFactory
+import net.schmizz.sshj.transport.DisconnectListener
 import net.schmizz.sshj.transport.verification.HostKeyVerifier as SshjHostKeyVerifier
 import org.connectbot.sshlib.AuthHandler
 import org.connectbot.sshlib.AuthPublicKey
@@ -922,6 +924,31 @@ private class SshjTerminalSession(
     private val closed = AtomicBoolean(false)
     private val forwarderLock = Any()
     private val activeForwarders = CopyOnWriteArrayList<SshPortForwardHandle>()
+    private val disconnectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        // SSHJ reports unexpected EOF and server-initiated disconnects on its transport reader.
+        // Observe that event directly so local listeners and accepted sockets are closed even
+        // when the terminal output flow is not being collected by the UI.
+        client.connection.transport.setDisconnectListener(
+            DisconnectListener { _, _ ->
+                if (closed.compareAndSet(false, true)) {
+                    disconnectScope.launch {
+                        try {
+                            withContext(NonCancellable + Dispatchers.IO) {
+                                stopTrackedForwarders(afterDisconnect = true)
+                                runCatching { shell.close() }
+                                runCatching { sshSession.close() }
+                                runCatching { client.disconnect() }
+                            }
+                        } finally {
+                            disconnectScope.cancel()
+                        }
+                    }
+                }
+            },
+        )
+    }
 
     private suspend fun track(handle: SshPortForwardHandle): SshPortForwardHandle {
         val added = synchronized(forwarderLock) {
@@ -937,11 +964,20 @@ private class SshjTerminalSession(
         return handle
     }
 
-    private suspend fun stopTrackedForwarders() {
+    private suspend fun stopTrackedForwarders(afterDisconnect: Boolean = false) {
         val snapshot = synchronized(forwarderLock) {
             activeForwarders.toList().also { activeForwarders.clear() }
         }
-        snapshot.forEach { runCatching { it.stop() } }
+        snapshot.forEach { handle ->
+            if (afterDisconnect && handle is ManagedSshPortForwardHandle) {
+                // Stop the app-owned accepted-channel/socket registry first. The remote cancel
+                // request will fail on a dead transport, so force the handle inactive afterward.
+                runCatching { handle.stop() }
+                handle.markInactiveAfterDisconnect()
+            } else {
+                runCatching { handle.stop() }
+            }
+        }
     }
 
     override suspend fun startLocalPortForward(
@@ -1038,8 +1074,12 @@ private class SshjTerminalSession(
     }
 
     override val output: Flow<ByteArray> = channelFlow {
-        val stdout = launch(Dispatchers.IO) { pump(shell.inputStream, this@channelFlow::send) }
-        val stderr = launch(Dispatchers.IO) { pump(shell.errorStream, this@channelFlow::send) }
+        val stdout = launch(Dispatchers.IO) {
+            pump(shell.inputStream, this@channelFlow::send) { closed.get() }
+        }
+        val stderr = launch(Dispatchers.IO) {
+            pump(shell.errorStream, this@channelFlow::send) { closed.get() }
+        }
         try {
             stdout.join()
             stderr.join()
@@ -1064,6 +1104,7 @@ private class SshjTerminalSession(
     override suspend fun close() {
         if (!closed.compareAndSet(false, true)) return
         withContext(NonCancellable + Dispatchers.IO) {
+            disconnectScope.cancel()
             stopTrackedForwarders()
             runCatching { shell.close() }
             runCatching { sshSession.close() }
@@ -1381,7 +1422,11 @@ private class JschTerminalSession(
     }
 }
 
-private suspend fun pump(input: InputStream, emit: suspend (ByteArray) -> Unit) {
+private suspend fun pump(
+    input: InputStream,
+    emit: suspend (ByteArray) -> Unit,
+    isExpectedDisconnect: () -> Boolean = { false },
+) {
     val buffer = ByteArray(4096)
     try {
         while (true) {
@@ -1389,6 +1434,10 @@ private suspend fun pump(input: InputStream, emit: suspend (ByteArray) -> Unit) 
             if (count < 0) break
             if (count > 0) emit(buffer.copyOf(count))
         }
+    } catch (failure: IOException) {
+        // An expected SSH transport disconnect completes terminal output normally. Preserve
+        // unrelated read failures so callers can still observe genuine I/O errors.
+        if (!isExpectedDisconnect()) throw failure
     } finally {
         buffer.fill(0)
         runCatching { input.close() }
