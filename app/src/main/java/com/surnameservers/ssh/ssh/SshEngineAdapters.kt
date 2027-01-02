@@ -109,16 +109,30 @@ internal object SshjAlgorithmPolicy {
         } + availableCiphers.filterNot { it.name in preferredCipherNames }
         config.setCipherFactories(orderedCiphers)
 
-        if (requireHybridKex) {
-            config.setKeyExchangeFactories(
-                listOf(
-                    MLKEM768X25519SHA256.Factory(),
-                    // This marker is not a negotiated KEX; it asks the server to send
-                    // RFC 8308 EXT_INFO (including server-sig-algs for RSA signatures).
-                    ExtInfoClientFactory(),
-                ),
-            )
+        val availableKeyExchanges = config.getKeyExchangeFactories()
+        val preferredClassicalKexNames = listOf(
+            "curve25519-sha256",
+            "curve25519-sha256@libssh.org",
+            "ecdh-sha2-nistp256",
+            "ecdh-sha2-nistp384",
+            "ecdh-sha2-nistp521",
+            "diffie-hellman-group16-sha512",
+            "diffie-hellman-group14-sha256",
+        )
+        val extInfo = ExtInfoClientFactory()
+        val remainingKeyExchanges = availableKeyExchanges.filterNot {
+            it.name in preferredClassicalKexNames ||
+                it.name == "mlkem768x25519-sha256" ||
+                it.name == extInfo.name
         }
+        val selectedKeyExchanges = if (requireHybridKex) {
+            listOf(MLKEM768X25519SHA256.Factory(), extInfo)
+        } else {
+            preferredClassicalKexNames.mapNotNull { name ->
+                availableKeyExchanges.firstOrNull { it.name == name }
+            } + remainingKeyExchanges + extInfo
+        }
+        config.setKeyExchangeFactories(selectedKeyExchanges)
     }
 }
 
