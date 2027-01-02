@@ -41,7 +41,7 @@ The user completed an end-to-end connection to Nexus from the Android app: added
 
 ## CI workflow
 
-- CircleCI runs the Android CI workflow automatically on pushes to `main` only and produces the APK there; PR branches do not run this job. The Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
+- CircleCI and GitHub Actions run Android lint, unit tests, and debug APK assembly for pull requests targeting `main` and pushes to `main`; both use the checked-in Gradle Wrapper. CI artifact availability and test results must be confirmed from the specific run.
 - The separate GitHub Actions CodeQL workflow runs automatically on pushes to `main`, pull requests targeting `main`, and a weekly schedule. It builds the app for Kotlin/Java security analysis only; it does not produce or upload an APK. This is the explicitly permitted automatic GitHub Actions exception to the Android CI quota restriction.
 - The CircleCI Android SDK installation targets API 37.2 and build tools 36.0.0. A successful Android CI run on the relevant commit is still required; configuration alone is not evidence of a passing build.
 
@@ -125,7 +125,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - The unfinished SFTP/FTPS/legacy FTP implementation has been moved off the active PR branch. It is preserved unchanged at `archive/pr31-file-transfer-2026-12-29`, commit `e8c232ba0e5cac65a13f8825d1e4c2885b9114ef`.
 - The PR branch contains only this status documentation change relative to `main`; no transfer implementation code is included in the active diff.
 - The archived implementation has not passed Android Gradle compilation, Robolectric/unit tests, lint, APK assembly, physical-device acceptance, controlled FTPS interoperability, or live SFTP interoperability across cbssh, SSHJ, and JSch.
-- Do not restore the archived code until the complete validation matrix has passed. CircleCI remains main-only; the Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
+- Do not restore the archived code until the complete validation matrix has passed. Android CI now runs for pull requests targeting `main` and pushes to `main`; this does not replace the required OpenSSH interoperability and device acceptance.
 
 ## SSH port forwarding (PR #32)
 
@@ -145,7 +145,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - Added edit/update support for saved forwarding rules and a host-selection path from the global Tunnels page.
 - Added tests for updating persisted rule identity and for waiting on all accepted relays during listener stop.
 - **Not executed:** Android Gradle compile, unit/Robolectric tests, lint, APK assembly, embedded SSHD integration test, live OpenSSH interoperability, and physical-device acceptance. Source additions are not execution evidence.
-- Run the embedded integration test with <code>gradle :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CircleCI remains main-only for APK production; the Android GitHub Actions workflow remains manual-dispatch only for Android builds, tests, and APK artifacts.
+- Run the embedded integration test with <code>./gradlew :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CI produces debug APK artifacts for pull requests targeting `main` and pushes to `main`; verify the actual artifact from each successful run.
 
 ### PR #32 integration-test expansion (2026-12-29)
 
@@ -173,7 +173,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - JSch remote-forward destination sockets now use a tracked socket factory. Closing the SSH channel's output stream performs TCP shutdownOutput rather than closing the whole socket, preserving the destination's response after SSH EOF. Individual Stop closes accepted destination sockets.
 - SSHJ remote forwarding now uses an app-owned ConnectListener that tracks accepted channels and sockets. Individual Stop cancels the remote listener, closes all accepted resources, and waits for their monitor threads to finish.
 - Expanded embedded integration test source checks that forwarding denial does not kill the terminal session, and that individual Stop closes accepted local, SOCKS5, and remote client sockets for all three engines.
-- The integration-test command uses the configured Gradle installation, not a nonexistent repository wrapper.
+- The repository includes a Gradle Wrapper; use `./gradlew` for reproducible local and CI builds.
 - **Not executed:** all newly authored tests, Android Gradle compilation, Robolectric/unit tests, lint, APK assembly, real OpenSSH interoperability, and physical-device acceptance remain unverified. Session-close/disconnect integration assertions currently verify handle inactivity; listener-port release after a dead transport still needs runtime acceptance.
 
 ### JSch accepted-channel Stop completion (2026-12-29)
