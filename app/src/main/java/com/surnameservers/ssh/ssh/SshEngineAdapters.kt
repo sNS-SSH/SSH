@@ -59,9 +59,6 @@ import com.hierynomus.sshj.userauth.fido.SecurityKeySignatureData
 import com.hierynomus.sshj.userauth.fido.SecurityKeySigner
 import net.schmizz.sshj.connection.channel.direct.Session.Shell as SshjShell
 import net.schmizz.sshj.transport.kex.MLKEM768X25519SHA256
-import com.hierynomus.sshj.transport.cipher.GcmCiphers
-import com.hierynomus.sshj.transport.cipher.ChachaPolyCiphers
-import com.hierynomus.sshj.transport.cipher.BlockCiphers
 import net.schmizz.sshj.transport.verification.HostKeyVerifier as SshjHostKeyVerifier
 import org.connectbot.sshlib.AuthHandler
 import org.connectbot.sshlib.AuthPublicKey
@@ -764,17 +761,22 @@ private class SshjEngine : SshEngine {
             // The app deliberately avoids SSHJ's default global BouncyCastle registration.
             SecurityUtils.setRegisterBouncyCastle(false)
             val config = DefaultConfig()
-            // Align SSHJ with the app's default cipher order: AES-GCM first, ChaCha as
-            // an interoperability fallback, then AES-CTR for older servers.
-            config.setCipherFactories(
-                listOf(
-                    GcmCiphers.AES256GCM(),
-                    GcmCiphers.AES128GCM(),
-                    ChachaPolyCiphers.CHACHA_POLY_OPENSSH(),
-                    BlockCiphers.AES256CTR(),
-                    BlockCiphers.AES128CTR(),
-                ),
+            // Reorder only ciphers that SSHJ has already verified as available on this
+            // runtime. Prefer AES-GCM, retain ChaCha20-Poly1305 as fallback, then preserve
+            // the remaining upstream compatibility order.
+            val preferredCipherNames = listOf(
+                "aes256-gcm@openssh.com",
+                "aes128-gcm@openssh.com",
+                "chacha20-poly1305@openssh.com",
+                "aes256-ctr",
+                "aes192-ctr",
+                "aes128-ctr",
             )
+            val availableCiphers = config.getCipherFactories()
+            val orderedCiphers = preferredCipherNames.mapNotNull { name ->
+                availableCiphers.firstOrNull { it.name == name }
+            } + availableCiphers.filterNot { it.name in preferredCipherNames }
+            config.setCipherFactories(orderedCiphers)
             if (request.requireHybridKex) {
                 check(MLKEM768X25519SHA256.isSupported()) {
                     "This runtime cannot provide ML-KEM-768. Enable the explicit classical-KEX compatibility option for this host or use a runtime with ML-KEM support."
