@@ -84,7 +84,13 @@ Configuration: `.github/workflows/android.yml`
 | `actions/upload-artifact` (pinned commit; v7) | Uploads JUnit reports and the debug APK. The APK upload is conditional on the APK file existing and runs after failures. |
 | `concurrency.cancel-in-progress` | Cancels an older run in the same ref group when a newer commit arrives. A canceled run is not a passing verification. |
 
-Android CI is manual-only: a maintainer must use **Actions → Android CI → Run workflow** and select the exact PR head branch to dispatch verification. Pushes and pull requests do not start Android CI automatically. A workflow_dispatch run is not automatically a required PR check; verify branch protection/ruleset settings separately. CodeQL is a separate workflow and is not an APK build.
+Android CI is manual-only: a maintainer must use **Actions → Android CI → Run workflow** to dispatch verification. Pushes and pull requests do not start Android CI automatically.
+
+- For a PR from a branch in this repository, select the PR's exact head branch.
+- For a fork PR, first mirror its exact head commit into a temporary branch in the base repository. Record the PR head's full commit SHA and fork clone URL; fetch that commit (for example, `git fetch <fork-url> <PR_HEAD_SHA>`), create a branch at `FETCH_HEAD` (for example, `git switch -c ci/pr-<number>-<short-sha> FETCH_HEAD`), and push it to the base repository's `origin`. Do not cherry-pick or recreate the commit. Verify the pushed branch with `git ls-remote origin refs/heads/ci/pr-<number>-<short-sha>` and compare the full SHA character-for-character with the PR head SHA.
+- Select that mirrored branch in **Actions → Android CI → Run workflow**. Verify the resulting workflow run's commit SHA (`GITHUB_SHA`) exactly matches the PR head SHA; otherwise, it did not test the PR revision.
+
+A workflow_dispatch run is not automatically a required PR check; verify branch protection/ruleset settings separately. CodeQL is a separate workflow and is not an APK build.
 
 ### CircleCI
 
