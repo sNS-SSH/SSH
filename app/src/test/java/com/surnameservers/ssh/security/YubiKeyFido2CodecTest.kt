@@ -102,23 +102,23 @@ class YubiKeyFido2CodecTest {
     @Test
     fun credentialCreationRejectsMissingCredProtectOutput() {
         assertThrows(IllegalArgumentException::class.java) {
-        val x = ByteArray(32) { (it + 1).toByte() }
-        val y = ByteArray(32) { (it + 33).toByte() }
-        val cose = mapOf<Any, Any>(1 to 2, 3 to -7, -1 to 1, -2 to x, -3 to y)
-        OpenSshSecurityKeyCodec.parseAttestedCredentialData(
-            attestedData(byteArrayOf(1, 2), Cbor.encode(cose), flags = 0x45),
-            requireUserVerification = true,
-        )
+            val x = ByteArray(32) { (it + 1).toByte() }
+            val y = ByteArray(32) { (it + 33).toByte() }
+            val cose = mapOf<Any, Any>(1 to 2, 3 to -7, -1 to 1, -2 to x, -3 to y)
+            OpenSshSecurityKeyCodec.parseAttestedCredentialData(
+                attestedData(byteArrayOf(1, 2), Cbor.encode(cose), flags = 0x45),
+                requireUserVerification = true,
+            )
         }
     }
 
     @Test
     fun publicKeyBlobRejectsUnexpectedApplicationIdentifier() {
         assertThrows(IllegalArgumentException::class.java) {
-        OpenSshSecurityKeyCodec.validatePublicKeyBlob(
-            p256PublicKeyBlob("https://example.com"),
-            -7,
-        )
+            OpenSshSecurityKeyCodec.validatePublicKeyBlob(
+                p256PublicKeyBlob("https://example.com"),
+                -7,
+            )
         }
     }
 
@@ -156,26 +156,26 @@ class YubiKeyFido2CodecTest {
     @Test
     fun signatureParserRejectsDifferentRpId() {
         assertThrows(IllegalArgumentException::class.java) {
-        OpenSshSecurityKeyCodec.signature(
-            algorithmId = -8,
-            authenticatorData = assertionData(flags = 0x01, counter = 1, application = "https://example.com"),
-            authenticatorSignature = ByteArray(64),
-            expectedApplication = "ssh:",
-            requireUserVerification = false,
-        )
+            OpenSshSecurityKeyCodec.signature(
+                algorithmId = -8,
+                authenticatorData = assertionData(flags = 0x01, counter = 1, application = "https://example.com"),
+                authenticatorSignature = ByteArray(64),
+                expectedApplication = "ssh:",
+                requireUserVerification = false,
+            )
         }
     }
 
     @Test
     fun signatureParserRejectsMissingUserVerification() {
         assertThrows(IllegalArgumentException::class.java) {
-        OpenSshSecurityKeyCodec.signature(
-            algorithmId = -8,
-            authenticatorData = assertionData(flags = 0x01, counter = 1),
-            authenticatorSignature = ByteArray(64),
-            expectedApplication = "ssh:",
-            requireUserVerification = true,
-        )
+            OpenSshSecurityKeyCodec.signature(
+                algorithmId = -8,
+                authenticatorData = assertionData(flags = 0x01, counter = 1),
+                authenticatorSignature = ByteArray(64),
+                expectedApplication = "ssh:",
+                requireUserVerification = true,
+            )
         }
     }
 
