@@ -1,7 +1,7 @@
 package com.surnameservers.ssh.domain
 
-import org.junit.Assert.*
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class ConnectionValidatorTest {
     @Test fun acceptsDnsIpv4AndIpv6Addresses() {
