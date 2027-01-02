@@ -24,7 +24,7 @@ class SshKeyTypeTest {
                 SshKeyType.ECDSA_P521 -> "ecdsa-sha2-nistp521 "
                 SshKeyType.DSA_1024 -> "ssh-dss "
             }
-            assertTrue("$type must encode the correct SSH key algorithm", publicLine.startsWith(expectedPrefix))
+            assertTrue(publicLine.startsWith(expectedPrefix), "$type must encode the correct SSH key algorithm")
             assertTrue(sshPublicKeyFingerprint(publicLine).startsWith("SHA256:"))
         }
     }
