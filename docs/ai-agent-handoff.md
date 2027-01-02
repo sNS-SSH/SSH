@@ -91,7 +91,7 @@ During implementation:
 - Do not install dependencies, change external systems, deploy, publish releases, or perform destructive actions unless explicitly authorized.
 
 Before completion:
-- Run focused checks, then lint/unit/build or other proportionate checks. The currently configured lint task is Android Lint (`:app:lintDebug`); it does not provide Kotlin formatting or Detekt analysis. Spotless/ktlint and Detekt are documented future gates, not available tasks until explicitly installed.
+- Run focused checks, then formatting, Android lint, unit tests, and build checks as appropriate. Spotless/ktlint is configured; run `./gradlew spotlessCheck` to verify and `./gradlew spotlessApply` to format. Android Lint (`:app:lintDebug`) does not provide general Kotlin static analysis. Detekt remains unconfigured.
 - For a PR, manually dispatch `.github/workflows/android.yml` against the exact PR branch. It does not run automatically on pull requests. CircleCI is main-only; never trigger it on a PR branch.
 - Inspect the integrated diff for secrets, accidental API changes, generated noise, and unrelated edits.
 - Map each acceptance criterion to direct evidence.
