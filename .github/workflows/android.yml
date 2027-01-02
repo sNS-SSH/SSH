@@ -1,12 +1,8 @@
 name: Android CI
 
+# Run Android verification only when explicitly requested from Actions.
+# This avoids spending runner minutes on every push or pull request.
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
