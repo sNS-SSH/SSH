@@ -63,7 +63,7 @@ Current repository configuration:
 - JDK 17.
 - Android Gradle Plugin 9.5.3.
 - Kotlin Compose plugin 2.4.20.
-- Gradle 9.9.3 in CI.
+- Gradle Wrapper 9.9.4 (used by local builds and CI).
 - Compile SDK Android API 37.2.
 - Target SDK 36 pending Android 17 behavior review.
 - Minimum SDK 29.
@@ -75,12 +75,12 @@ Changing the application ID establishes a new Android application identity. Exis
 Build commands from the repository root:
 
 ```sh
-gradle :app:lintDebug
-gradle :app:testDebugUnitTest
-gradle :app:assembleDebug
+./gradlew :app:lintDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
-CI runs these checks on pull requests and pushes to `main`/build branches. A Gradle Wrapper is not currently committed; use the configured Gradle 9.9.3 installation or generate a wrapper from a trusted installation when that change is intentionally taken on. Do not invent a successful build result: check the actual CI run and, for platform-sensitive behavior, test on a supported GrapheneOS device.
+CircleCI uses the checked-in Gradle Wrapper, caches Gradle dependencies, runs lint/unit tests/debug APK assembly in one Gradle invocation on its Android machine image, and uploads the debug APK and build reports. CircleCI runs on `main` only; GitHub Actions handles pull-request verification. API 37.2 is installed explicitly because the Android image's preinstalled SDK platforms do not include it. Do not invent a successful build result: check the actual CI run and, for platform-sensitive behavior, test on a supported GrapheneOS device.
 
 ## Repository workflow
 
