@@ -1,9 +1,8 @@
-name: autofix.ci  # needed to securely identify the workflow
+name: autofix.ci
 
 on:
   pull_request:
-  push:
-    branches: [ "main" ]
+
 permissions:
   contents: read
 
@@ -11,8 +10,15 @@ jobs:
   autofix:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out repository
+        uses: actions/checkout@v7
 
-      # TODO: add all code-fixing here.
+      - name: Format Markdown and CircleCI YAML
+        run: |
+          npx --yes prettier@3.6.2 --write "**/*.md" ".circleci/config.yml"
+
+      # Add after Spotless is configured:
+      # - name: Apply Kotlin formatting
+      #   run: ./gradlew spotlessApply
 
       - uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a
