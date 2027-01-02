@@ -2,8 +2,8 @@ package com.surnameservers.ssh.domain
 
 import com.surnameservers.ssh.ssh.SshPortForwardSpec
 import com.surnameservers.ssh.ssh.SshPortForwardType
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 
 class SshPortForwardPolicyTest {
     private fun rule(
