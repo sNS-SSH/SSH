@@ -54,33 +54,35 @@ jobs:
       - run:
           name: Lint, test, and assemble debug APK
           command: |
+            set -o pipefail
             ./gradlew --no-daemon --continue --stacktrace \
               :app:lintDebug \
               :app:testDebugUnitTest \
               :app:assembleDebug
-
-      - save_cache:
-          key: gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}
-          paths:
-            - ~/.gradle/caches
-            - ~/.gradle/wrapper
-
-      - store_test_results:
-          path: app/build/test-results/testDebugUnitTest
+          # Teardown steps run even when this command fails, is canceled, or times out.
+          # Preserve diagnostics and any APK assembled by Gradle before the test failure.
+          teardown:
+            - save_cache:
+                key: gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}
+                paths:
+                  - ~/.gradle/caches
+                  - ~/.gradle/wrapper
+            - store_test_results:
+                path: app/build/test-results/testDebugUnitTest
+            - store_artifacts:
+                path: app/build/outputs/apk/debug
+                destination: debug-apk
+            - store_artifacts:
+                path: app/build/reports
+                destination: build-reports
 
       - run:
           name: Verify debug APK exists
           command: |
+            set -euo pipefail
             test -s app/build/outputs/apk/debug/app-debug.apk
             ls -lh app/build/outputs/apk/debug/app-debug.apk
-
-      - store_artifacts:
-          path: app/build/outputs/apk/debug
-          destination: debug-apk
-
-      - store_artifacts:
-          path: app/build/reports
-          destination: build-reports
+          when: always
 
 workflows:
   android-ci:
