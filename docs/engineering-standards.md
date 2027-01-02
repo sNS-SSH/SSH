@@ -39,7 +39,7 @@ Adopt and configure:
 
 Do not add multiple overlapping formatters or linters without a demonstrated need. Pin tool versions and keep configuration in the repository.
 
-**Current repository reality:** the checked-in Android CI workflow currently runs Android Lint (`:app:lintDebug`), unit tests, and a debug build. Android Lint does not replace Kotlin formatting or general Kotlin static analysis. Detekt, Spotless/ktlint, dependency vulnerability scanning, and instrumented GrapheneOS/device tests are standards to adopt, not currently configured CI gates. Do not report them as running until the corresponding tasks/workflows exist.
+**Current repository reality:** Spotless/ktlint is installed and `spotlessCheck` is wired into both the CircleCI main-branch build and the manually dispatched GitHub Actions verification workflow. Android Lint (`:app:lintDebug`), unit tests, and debug APK assembly remain separate gates. Android Lint does not replace Kotlin formatting or general Kotlin static analysis. Detekt, dependency vulnerability scanning, and instrumented GrapheneOS/device tests are not configured CI gates. Do not report them as running until the corresponding tasks/workflows exist.
 
 ### Linting policy
 
@@ -57,7 +57,7 @@ For all three checks:
 - Keep generated code and build output excluded by explicit, narrow patterns; do not exclude whole source packages to get a green build.
 - Document local commands and report which tasks actually ran.
 
-These formatter and Detekt checks are **proposed quality gates, not currently installed or executed**. Add their Gradle plugins/dependencies and CI tasks in a separate reviewed implementation change before describing them as enforced.
+Spotless/ktlint is configured as described above. Detekt remains a **proposed quality gate, not currently installed or executed**. Add its Gradle plugin/dependencies and CI task in a separate reviewed implementation change before describing it as enforced.
 
 Once configured, CI should run at minimum:
 
