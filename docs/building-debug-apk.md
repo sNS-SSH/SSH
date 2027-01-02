@@ -84,7 +84,7 @@ Configuration: `.github/workflows/android.yml`
 | `actions/upload-artifact` (pinned commit; v7) | Uploads JUnit reports and the debug APK. The APK upload is conditional on the APK file existing and runs after failures. |
 | `concurrency.cancel-in-progress` | Cancels an older run in the same ref group when a newer commit arrives. A canceled run is not a passing verification. |
 
-Android CI runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. CodeQL is a separate workflow and is not an APK build.
+Android CI is manual-only: a maintainer must use **Actions → Android CI → Run workflow** and select the relevant branch to dispatch verification. Pushes and pull requests do not start Android CI automatically. CodeQL is a separate workflow and is not an APK build.
 
 ### CircleCI
 
