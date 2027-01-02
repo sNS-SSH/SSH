@@ -62,7 +62,7 @@ Current repository configuration:
 - Kotlin with Jetpack Compose.
 - JDK 17.
 - Android Gradle Plugin 9.5.3.
-- Kotlin Compose plugin 2.4.20.
+- Kotlin Compose plugin 2.4.21.
 - Gradle Wrapper 9.9.4 (used by local builds and CI).
 - Compile SDK Android API 37.2.
 - Target SDK 36 pending Android 17 behavior review.
@@ -75,12 +75,13 @@ Changing the application ID establishes a new Android application identity. Exis
 Build commands from the repository root:
 
 ```sh
+./gradlew :app:detekt
 ./gradlew :app:lintDebug
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
 ```
 
-CircleCI uses the checked-in Gradle Wrapper, caches Gradle dependencies, runs lint/unit tests/debug APK assembly in one Gradle invocation on its Android machine image, and uploads the debug APK and build reports. CircleCI runs on `main` only; GitHub Actions handles pull-request verification. API 37.2 is installed explicitly because the Android image's preinstalled SDK platforms do not include it. Do not invent a successful build result: check the actual CI run and, for platform-sensitive behavior, test on a supported GrapheneOS device.
+Detekt 2.0.0-alpha.7 runs through the Gradle plugin against the app module, using Kotlin 2.4.21 (the compiler version against which this Detekt release was built). Its reports are written to `app/build/reports/detekt/`. CircleCI uses the checked-in Gradle Wrapper, caches Gradle dependencies, runs static analysis, lint/unit tests/debug APK assembly in one Gradle invocation on its Android machine image, and uploads the debug APK and build reports. CircleCI runs on `main` only; GitHub Actions handles pull-request verification. API 37.2 is installed explicitly because the Android image's preinstalled SDK platforms do not include it. Do not invent a successful build result: check the actual CI run and, for platform-sensitive behavior, test on a supported GrapheneOS device.
 
 ## Repository workflow
 
