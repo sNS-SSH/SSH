@@ -13,7 +13,7 @@ jobs:
 
       - restore_cache:
           keys:
-            - gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}
+            - gradle-v3-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}
 
       - run:
           name: Verify JDK 17
@@ -62,19 +62,23 @@ jobs:
           # Teardown steps run even when this command fails, is canceled, or times out.
           # Preserve diagnostics and any APK assembled by Gradle before the test failure.
           teardown:
-            - save_cache:
-                key: gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}
-                paths:
-                  - ~/.gradle/caches
-                  - ~/.gradle/wrapper
-            - store_test_results:
-                path: app/build/test-results/testDebugUnitTest
+            # Prioritize the installable APK and diagnostics before the optional dependency cache.
             - store_artifacts:
                 path: app/build/outputs/apk/debug
                 destination: debug-apk
+            - store_test_results:
+                path: app/build/test-results/testDebugUnitTest
+            - store_artifacts:
+                path: app/build/test-results/testDebugUnitTest
+                destination: junit-xml
             - store_artifacts:
                 path: app/build/reports
                 destination: build-reports
+            - save_cache:
+                key: gradle-v3-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}
+                paths:
+                  - ~/.gradle/caches/modules-2
+                  - ~/.gradle/wrapper
 
       - run:
           name: Verify debug APK exists
