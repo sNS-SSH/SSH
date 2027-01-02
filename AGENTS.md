@@ -1,0 +1,42 @@
+# Repository instructions for coding agents
+
+This file is the mandatory entry point for AI coding agents and automated contributors.
+
+## Before making changes
+
+1. Read [the AI agent handoff](docs/ai-agent-handoff.md).
+2. Read the relevant product and engineering sources of truth:
+   - `docs/rules.md`
+   - `docs/product-requirements.md`
+   - `docs/implementation-status.md`
+   - `docs/architecture.md`
+   - `docs/privacy-and-permissions.md`
+   - `docs/engineering-standards.md`
+   - `docs/decision-log.md`
+3. Read the applicable scoped instructions under `.ai/instructions/`:
+   - Android/Kotlin: `android-kotlin.md`
+   - Gradle, CI, and documentation: `gradle-ci-docs.md`
+   - SSH-wide and security boundaries: `ssh.md`
+4. For SSH, terminal, FIDO, or cryptographic changes, also read `docs/ssh-engine-evaluation.md`.
+
+## Non-negotiable rules
+
+- Treat product requirements, security rules, privacy constraints, and explicit user decisions as authoritative. Surface conflicts; do not invent a resolution.
+- Do not invent APIs, library capabilities, protocol behavior, platform guarantees, CI behavior, or test coverage. Verify against checked-in source, pinned upstream documentation/source, and executable tests.
+- Do not infer that a feature works because a UI, model, interface, placeholder, or test exists. Distinguish planned, implemented, tested, runtime-integrated, and physically verified behavior.
+- Preserve local-first operation, least privilege, strict host-key trust, explicit identity selection, no credential fallback, no silent downgrade, and explicit user control over reconnect and command execution.
+- Never weaken security controls, tests, lint rules, or validation gates to obtain a passing build. Obtain explicit user authorization before weakening a security boundary.
+- Do not add dependencies, permissions, telemetry, services, or network destinations without reviewing provenance, licensing, manifest effects, privacy, and necessity.
+- Keep changes focused. Do not refactor unrelated code or create speculative abstractions.
+- Never push directly to `main` or merge a pull request without explicit user authorization.
+
+## Verification and CI
+
+- Use the checked-in Gradle Wrapper and the toolchain documented in `docs/building-debug-apk.md`.
+- The currently configured lint task is Android Lint: `:app:lintDebug`. Kotlin formatting via Spotless/ktlint and Detekt static analysis are desired but are not configured until their plugins and tasks are actually added.
+- Android GitHub Actions CI is manual-dispatch-only. Select the exact PR branch using **Actions → Android CI → Run workflow**; a push or PR does not trigger it automatically.
+- CircleCI Android builds are restricted to `main`. Do not trigger CircleCI for feature branches or PRs.
+- A successful APK artifact upload is not proof that lint and tests passed. Require the complete workflow to succeed and verify the artifact corresponds to the tested commit.
+- Report exact commands, commit SHA, workflow result, and artifact evidence. State untested device, GrapheneOS, and hardware behavior explicitly.
+
+When in doubt, stop and ask rather than coding beyond the documented product, security, or platform contract.
