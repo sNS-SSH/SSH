@@ -34,7 +34,9 @@ This file is the mandatory entry point for AI coding agents and automated contri
 
 - Use the checked-in Gradle Wrapper and the toolchain documented in `docs/building-debug-apk.md`.
 - The currently configured lint task is Android Lint: `:app:lintDebug`. Kotlin formatting via Spotless/ktlint and Detekt static analysis are desired but are not configured until their plugins and tasks are actually added.
-- Android GitHub Actions CI is manual-dispatch-only. Select the exact PR branch using **Actions → Android CI → Run workflow**; a push or PR does not trigger it automatically.
+- Android GitHub Actions CI is manual-dispatch-only. For a same-repository PR, select its exact head branch using **Actions → Android CI → Run workflow**; a push or PR does not trigger it automatically.
+- For a fork PR, the workflow must run against a branch in the base repository. Record the PR's full head commit SHA and fork clone URL, fetch that exact commit (for example, `git fetch <fork-url> <PR_HEAD_SHA>`), create a uniquely named branch at `FETCH_HEAD` (for example, `git switch -c ci/pr-<number>-<short-sha> FETCH_HEAD`), and push that branch to the base repository's `origin`. Do not cherry-pick or recreate the commit. Verify the mirror is identical with `git ls-remote origin refs/heads/ci/pr-<number>-<short-sha>` and compare its full SHA character-for-character with the PR head SHA before dispatching.
+- In **Actions → Android CI → Run workflow**, select the mirrored base-repository branch. After dispatch, verify the run's `GITHUB_SHA`/commit SHA is exactly the PR head SHA. If it differs, the run does not validate that PR revision. Delete the temporary mirror branch after verification if it is no longer needed.
 - CircleCI Android builds are restricted to `main`. Do not trigger CircleCI for feature branches or PRs.
 - A successful APK artifact upload is not proof that lint and tests passed. Require the complete workflow to succeed and verify the artifact corresponds to the tested commit.
 - Report exact commands, commit SHA, workflow result, and artifact evidence. State untested device, GrapheneOS, and hardware behavior explicitly.
