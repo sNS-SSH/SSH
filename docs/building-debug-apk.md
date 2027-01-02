@@ -100,7 +100,7 @@ Configuration: `.circleci/config.yml`
 | `restore_cache` / `save_cache` | Reuses Gradle dependency artifacts and the wrapper distribution. Cache keys include wrapper and Gradle build-file checksums. |
 | `store_test_results` | Publishes Gradle's JUnit XML from `app/build/test-results/testDebugUnitTest`. |
 | `store_artifacts` | Retains the debug APK, test XML, and Gradle reports for inspection. |
-| Main-only branch filter | Restricts paid CircleCI Android machine jobs to `main`; GitHub Actions handles pull-request validation. |
+| Main-only branch filter | Restricts paid CircleCI Android machine jobs to `main`. GitHub Actions Android verification is also manual-only; maintainers must dispatch it explicitly for the branch they want to verify. |
 
 The current branch also experiments with CircleCI `run.teardown` to preserve artifacts and cache after failure, cancellation, or timeout. This is **not yet part of the verified baseline**: it must be validated by an actual CircleCI run on `main` before relying on it.
 
