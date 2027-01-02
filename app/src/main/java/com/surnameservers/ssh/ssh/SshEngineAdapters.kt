@@ -110,9 +110,10 @@ internal object SshjAlgorithmPolicy {
         config.setCipherFactories(orderedCiphers)
 
         val availableKeyExchanges = config.getKeyExchangeFactories()
+        // Compatibility mode deliberately avoids every X25519-based exchange.
+        // SSHJ's JDK XDH provider fails during Curve25519DH.computeK on supported
+        // Android/JVM runtimes; retain NIST ECDH and finite-field DH instead.
         val preferredClassicalKexNames = listOf(
-            "curve25519-sha256",
-            "curve25519-sha256@libssh.org",
             "ecdh-sha2-nistp256",
             "ecdh-sha2-nistp384",
             "ecdh-sha2-nistp521",
@@ -121,8 +122,10 @@ internal object SshjAlgorithmPolicy {
         )
         val extInfo = ExtInfoClientFactory()
         val remainingKeyExchanges = availableKeyExchanges.filterNot {
-            it.name in preferredClassicalKexNames ||
-                it.name == "mlkem768x25519-sha256" ||
+            it.name.contains("x25519", ignoreCase = true) ||
+                it.name.contains("curve25519", ignoreCase = true) ||
+                it.name.contains("mlkem", ignoreCase = true) ||
+                it.name in preferredClassicalKexNames ||
                 it.name == extInfo.name
         }
         val selectedKeyExchanges = if (requireHybridKex) {
