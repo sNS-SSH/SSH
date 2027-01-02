@@ -50,11 +50,11 @@
 - [x] **Step 5: Remove** the ConnectBot/libvterm informational caption from `TerminalPage`.
 - [x] **Step 6: Update implementation status** to describe the feature as source-implemented but verification-pending until the Android checks and device acceptance complete.
 - [ ] **Step 7: Run focused tests, then** `./gradlew spotlessCheck` (if configured), `./gradlew detekt` (if configured), `./gradlew :app:lintDebug`, `./gradlew :app:testDebugUnitTest`, and `./gradlew :app:assembleDebug`. Record unavailable tasks as NOT RUN; do not claim unexecuted checks.
-- [ ] **Step 8: Review the complete diff** for accidental changes and confirm all three engines still use the shared terminal page.
+- [x] **Step 8: Review the complete diff** for accidental changes and confirm all three engines still use the shared terminal page.
 
 
 
-**Execution evidence:** The test source was authored before the production implementation, but the focused red test could not be run because this environment has no local checkout or Gradle shell. Production source and tests are committed to the feature branch. All Gradle verification and device acceptance remain pending; do not treat source review as a passing test result.
+**Execution evidence:** The test source was authored before the production implementation, but the focused red test could not be run because this environment has no local checkout or Gradle shell. Production source and tests are committed to the feature branch. The GitHub compare review shows six intended files changed (UI, tests, status, plan, and spec), with no unrelated paths. All Gradle verification and device acceptance remain pending; do not treat source review as a passing test result.
 
 ## Final acceptance
 
