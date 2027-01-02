@@ -79,7 +79,7 @@ Do not report Detekt, ktlint/Spotless, dependency vulnerability scanning, instru
 ## Pre-merge verification
 - Select the exact PR head branch in the manual Android CI workflow and wait for the complete job to finish.
 - Require successful application-identity checks, lint, all unit tests, and debug APK assembly; artifact upload alone is not a pass.
-- Inspect the JUnit XML and lint reports when a task fails. Do not weaken tests or lint rules to make CI green.
+- If Android Lint fails, reproduce it locally with `./gradlew :app:lintDebug --stacktrace`. Inspect `app/build/reports/lint-results-debug.html` and, when present, `app/build/reports/lint-results-debug.xml`; use the task output to confirm the actual report path if the variant or Android Gradle Plugin changes. Inspect JUnit XML for test failures. Do not weaken tests or lint rules to make CI green.
 - Confirm the uploaded APK is non-empty and corresponds to the tested commit. Record the commit SHA and artifact/run URL.
 - CircleCI runs only on `main`; do not trigger it for feature branches or PRs.
 - GitHub branch protection/required checks must be verified in repository settings; a manually dispatched workflow does not automatically become a required PR status check.
