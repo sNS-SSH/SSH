@@ -26,8 +26,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all {
-            useJUnitPlatform()
+        unitTests.all { test ->
+            test.useJUnitPlatform()
         }
     }
 

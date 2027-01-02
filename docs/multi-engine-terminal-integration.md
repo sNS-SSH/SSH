@@ -94,7 +94,15 @@ The dynamic listener implements SOCKS5 no-auth CONNECT for IPv4, IPv6, and DNS-n
 
 **Automated forwarding integration test:** run `gradle :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"`. It starts an embedded Apache MINA SSHD server and a loopback echo service, then exercises real traffic through local TCP, remote TCP, and SOCKS5 CONNECT for cbssh, SSHJ, and mwiede/JSch. It also covers concurrent local clients, SOCKS5 domain-form CONNECT, explicit host-key rejection, server-side denial of direct-tcpip and remote-listen requests while checking terminal traffic still works, TCP half-close, and individual Stop closing accepted local, dynamic, and remote client sockets. Explicit session close and unexpected SSH-server disconnect tests currently assert that each handle becomes inactive; they do not independently prove listener-port release after a dead transport. Apache MINA SSHD is a test-only dependency and is not packaged in the Android application. The tests have been added but have not been executed in this environment.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fd605717d841480d45501b6f64169a82e56b14256263caf888f716c0c5505433 -->
+
+**ChaCha20-Poly1305 forwarding smoke test:** Use a disposable OpenSSH server listening only on `127.0.0.1`, with `Ciphers chacha20-poly1305@openssh.com` as its only cipher, `AllowTcpForwarding local`, and password authentication enabled for the test account `integration` (password `integration-test-password`). Set `SSH_TEST_CHACHA20_PORT` to its port and `SSH_TEST_CHACHA20_HOST_KEY` to the SHA256 fingerprint of its host public key (from `ssh-keygen -lf`). Run `gradle :app:testDebugUnitTest --tests 'com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest.carriesLocalForwardOverChaCha20WithOpenSsh*'`. The test checks a local forwarding round trip for cbssh and JSch, with no AES fallback when the peer is configured as above. SSHJ can omit ChaCha20-Poly1305 on a clean JVM because the app disables its automatic Bouncy Castle registration. Without the port, these cases are skipped and the embedded AES-GCM suite still runs.
+
 **Required interoperability acceptance:** test each engine against a real OpenSSH server for local, remote, and SOCKS5 forwarding; concurrent clients; half-close; refused direct-tcpip channels; server-side forwarding-policy denial; server/session disconnect; listener stop during accept; and malformed SOCKS5 requests. Also verify that all listeners and accepted sockets close on terminal disconnect. Android Gradle build, tests, lint, and device acceptance have not yet been verified for this branch.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Port-forwarding review follow-up (2026-12-29)
 
