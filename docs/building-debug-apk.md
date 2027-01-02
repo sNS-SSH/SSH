@@ -84,7 +84,7 @@ Configuration: `.github/workflows/android.yml`
 | `actions/upload-artifact` (pinned commit; v7) | Uploads JUnit reports and the debug APK. The APK upload is conditional on the APK file existing and runs after failures. |
 | `concurrency.cancel-in-progress` | Cancels an older run in the same ref group when a newer commit arrives. A canceled run is not a passing verification. |
 
-Android CI is manual-only: a maintainer must use **Actions → Android CI → Run workflow** and select the relevant branch to dispatch verification. Pushes and pull requests do not start Android CI automatically. CodeQL is a separate workflow and is not an APK build.
+Android CI is manual-only: a maintainer must use **Actions → Android CI → Run workflow** and select the exact PR head branch to dispatch verification. Pushes and pull requests do not start Android CI automatically. A workflow_dispatch run is not automatically a required PR check; verify branch protection/ruleset settings separately. CodeQL is a separate workflow and is not an APK build.
 
 ### CircleCI
 
@@ -104,7 +104,21 @@ Configuration: `.circleci/config.yml`
 
 The current branch also experiments with CircleCI `run.teardown` to preserve artifacts and cache after failure, cancellation, or timeout. This is **not yet part of the verified baseline**: it must be validated by an actual CircleCI run on `main` before relying on it.
 
-## 4. Test-result and artifact paths
+## 4. Lint coverage and current gaps
+
+The existing `:app:lintDebug` task is **Android Lint**. It checks Android-specific correctness, platform/API compatibility, manifest and resource issues, and related Android rules. It does not format Kotlin source and should not be described as a complete Kotlin lint/static-analysis suite.
+
+The repository's intended quality gates are:
+
+| Check | Intended tool/task | Current status |
+|---|---|---|
+| Android-specific lint | Android Gradle Plugin `:app:lintDebug` | Configured and included in both Android build configurations. |
+| Kotlin formatting/style | Spotless with ktlint; `spotlessCheck` in CI and `spotlessApply` locally | Not installed/configured. |
+| Kotlin static analysis | Detekt; `detekt` in CI | Not installed/configured. |
+
+Do not add ad-hoc Kotlin lint plugins or claim these checks run until a separate reviewed change pins the plugin/engine versions, checks in the configuration (and any justified baseline), wires the tasks into GitHub Actions, and documents the local commands. Keep rules consistent across local development and CI. New violations must fail CI; suppressions need a specific reason and must not become broad package/source exclusions.
+
+## 5. Test-result and artifact paths
 
 | Output | Path | Consumed by |
 |---|---|---|
@@ -115,7 +129,7 @@ The current branch also experiments with CircleCI `run.teardown` to preserve art
 
 Use Gradle's normal JUnit XML output. Do not reintroduce the removed Smarter Testing/test-atom runner for this suite: the repository now invokes `:app:testDebugUnitTest` directly and stores its standard Gradle result directory.
 
-## 5. Confirmed verification versus outstanding failures
+## 6. Confirmed verification versus outstanding failures
 
 The supplied CircleCI log proves that Gradle 9.9.4 started, app Kotlin compilation and test Kotlin compilation completed, and lint report generation completed. It then failed at `:app:testDebugUnitTest`: **139 tests completed, 5 failed, 2 skipped**. The five failures were in `PortForwardingEngineIntegrationTest` (ChaCha20-Poly1305, SSHJ key exchange, forwarding traffic, disconnect cleanup, and forwarding-denial behavior).
 
@@ -128,7 +142,7 @@ Consequently:
 - Do not list the current PR's SSHJ/CBSSH integration changes or CircleCI teardown changes as proven fixes until the relevant full CI check passes.
 - Do not suppress, skip, or weaken the five failing integration tests to obtain a green status.
 
-## 6. Rebuild commands
+## 7. Rebuild commands
 
 From the repository root, with JDK 17 and Android SDK API 37.2 / Build Tools 36.0.0 installed:
 
@@ -138,6 +152,12 @@ From the repository root, with JDK 17 and Android SDK API 37.2 / Build Tools 36.
   :app:assembleDebug \
   :app:lintDebug \
   :app:testDebugUnitTest
+```
+
+To run the configured Android Lint task alone:
+
+```sh
+./gradlew --no-daemon :app:lintDebug
 ```
 
 To run the SSH forwarding integration tests in isolation:
@@ -153,7 +173,7 @@ The debug APK, when assembly succeeds, is written to:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 7. Upgrade policy
+## 8. Upgrade policy
 
 Treat the versions in this document and the Gradle build files as a coordinated, tested baseline, not a recommendation to always use the newest available release. Upgrade one compatibility layer at a time and require:
 
