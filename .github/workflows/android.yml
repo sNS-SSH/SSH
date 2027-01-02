@@ -116,6 +116,15 @@ jobs:
             :app:lintDebug \
             :app:testDebugUnitTest
 
+      - name: Upload Detekt reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: detekt-reports
+          path: app/build/reports/detekt/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Upload unit-test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
