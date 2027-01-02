@@ -6,6 +6,7 @@ import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
@@ -63,6 +64,8 @@ import com.hierynomus.sshj.userauth.fido.SecurityKeySigner
 import net.schmizz.sshj.connection.channel.direct.Session.Shell as SshjShell
 import net.schmizz.sshj.transport.kex.MLKEM768X25519SHA256
 import com.hierynomus.sshj.transport.kex.ExtInfoClientFactory
+import net.schmizz.sshj.transport.DisconnectListener
+import net.schmizz.sshj.common.DisconnectReason
 import net.schmizz.sshj.transport.verification.HostKeyVerifier as SshjHostKeyVerifier
 import org.connectbot.sshlib.AuthHandler
 import org.connectbot.sshlib.AuthPublicKey
@@ -922,6 +925,27 @@ private class SshjTerminalSession(
     private val closed = AtomicBoolean(false)
     private val forwarderLock = Any()
     private val activeForwarders = CopyOnWriteArrayList<SshPortForwardHandle>()
+    private val disconnectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        // SSHJ reports unexpected EOF and server-initiated disconnects on its transport reader.
+        // Observe that event directly so local listeners and accepted sockets are closed even
+        // when the terminal output flow is not being collected by the UI.
+        client.connection.transport.setDisconnectListener(
+            DisconnectListener { _, _ ->
+                disconnectScope.launch {
+                    if (closed.compareAndSet(false, true)) {
+                        withContext(NonCancellable + Dispatchers.IO) {
+                            stopTrackedForwarders(afterDisconnect = true)
+                            runCatching { shell.close() }
+                            runCatching { sshSession.close() }
+                            runCatching { client.disconnect() }
+                        }
+                    }
+                }
+            },
+        )
+    }
 
     private suspend fun track(handle: SshPortForwardHandle): SshPortForwardHandle {
         val added = synchronized(forwarderLock) {
@@ -937,11 +961,19 @@ private class SshjTerminalSession(
         return handle
     }
 
-    private suspend fun stopTrackedForwarders() {
+    private suspend fun stopTrackedForwarders(afterDisconnect: Boolean = false) {
         val snapshot = synchronized(forwarderLock) {
             activeForwarders.toList().also { activeForwarders.clear() }
         }
-        snapshot.forEach { runCatching { it.stop() } }
+        snapshot.forEach { handle ->
+            if (afterDisconnect && handle is ManagedSshPortForwardHandle) {
+                // A remote listener disappears with the SSH transport; sending a cancel request
+                // after disconnect is impossible. Local listeners still require explicit stop.
+                handle.markInactiveAfterDisconnect()
+            } else {
+                runCatching { handle.stop() }
+            }
+        }
     }
 
     override suspend fun startLocalPortForward(
@@ -1064,6 +1096,7 @@ private class SshjTerminalSession(
     override suspend fun close() {
         if (!closed.compareAndSet(false, true)) return
         withContext(NonCancellable + Dispatchers.IO) {
+            disconnectScope.cancel()
             stopTrackedForwarders()
             runCatching { shell.close() }
             runCatching { sshSession.close() }
