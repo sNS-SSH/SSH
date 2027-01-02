@@ -49,4 +49,18 @@ class ForwardingJobLifecycleTest {
         withTimeout(3_000) { closed.await() }
         assertTrue(closed.isCompleted)
     }
+
+    @Test
+    fun remoteForwardHandleBecomesInactiveAfterPeerDisconnect() = runBlocking {
+        var stopRequested = false
+        val handle = ManagedSshPortForwardHandle("127.0.0.1", 2222) {
+            stopRequested = true
+        }
+
+        handle.markInactiveAfterDisconnect()
+        handle.stop()
+
+        assertFalse(handle.isActive)
+        assertFalse(stopRequested)
+    }
 }
