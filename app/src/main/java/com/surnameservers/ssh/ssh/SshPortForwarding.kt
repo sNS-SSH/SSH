@@ -89,6 +89,11 @@ internal class ManagedSshPortForwardHandle(
     override val lastError: StateFlow<String?> = errorState.asStateFlow()
     override val isActive: Boolean get() = active.get()
 
+    /** The peer has disconnected, so a remote listener is no longer active even if stop cannot be sent. */
+    internal fun markInactiveAfterDisconnect() {
+        active.set(false)
+    }
+
     override suspend fun stop() {
         if (!active.compareAndSet(true, false)) return
         try {
