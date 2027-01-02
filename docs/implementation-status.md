@@ -41,7 +41,7 @@ The user completed an end-to-end connection to Nexus from the Android app: added
 
 ## CI workflow
 
-- CircleCI and GitHub Actions run Android lint, unit tests, and debug APK assembly for pull requests targeting `main` and pushes to `main`; both use the checked-in Gradle Wrapper. CI artifact availability and test results must be confirmed from the specific run.
+- Android GitHub Actions CI is manual-dispatch-only; maintainers must select the exact branch to verify. It does not run automatically on pushes or pull requests. CircleCI Android CI is restricted to `main`. Both use the checked-in Gradle Wrapper; confirm artifact availability and test results from the specific run.
 - The separate GitHub Actions CodeQL workflow runs automatically on pushes to `main`, pull requests targeting `main`, and a weekly schedule. It builds the app for Kotlin/Java security analysis only; it does not produce or upload an APK. This is the explicitly permitted automatic GitHub Actions exception to the Android CI quota restriction.
 - The CircleCI Android SDK installation targets API 37.2 and build tools 36.0.0. A successful Android CI run on the relevant commit is still required; configuration alone is not evidence of a passing build.
 
@@ -125,7 +125,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - The unfinished SFTP/FTPS/legacy FTP implementation has been moved off the active PR branch. It is preserved unchanged at `archive/pr31-file-transfer-2026-12-29`, commit `e8c232ba0e5cac65a13f8825d1e4c2885b9114ef`.
 - The PR branch contains only this status documentation change relative to `main`; no transfer implementation code is included in the active diff.
 - The archived implementation has not passed Android Gradle compilation, Robolectric/unit tests, lint, APK assembly, physical-device acceptance, controlled FTPS interoperability, or live SFTP interoperability across cbssh, SSHJ, and JSch.
-- Do not restore the archived code until the complete validation matrix has passed. Android CI now runs for pull requests targeting `main` and pushes to `main`; this does not replace the required OpenSSH interoperability and device acceptance.
+- Do not restore the archived code until the complete validation matrix has passed. Android GitHub Actions CI requires manual dispatch for the exact branch being verified; CircleCI Android CI is restricted to `main`. Neither description implies automatic Android checks on pull requests or pushes. This does not replace the required OpenSSH interoperability and device acceptance.
 
 ## SSH port forwarding (PR #32)
 
@@ -145,7 +145,7 @@ The order may change only for a documented dependency or evidence-based reason; 
 - Added edit/update support for saved forwarding rules and a host-selection path from the global Tunnels page.
 - Added tests for updating persisted rule identity and for waiting on all accepted relays during listener stop.
 - **Not executed:** Android Gradle compile, unit/Robolectric tests, lint, APK assembly, embedded SSHD integration test, live OpenSSH interoperability, and physical-device acceptance. Source additions are not execution evidence.
-- Run the embedded integration test with <code>./gradlew :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. CI produces debug APK artifacts for pull requests targeting `main` and pushes to `main`; verify the actual artifact from each successful run.
+- Run the embedded integration test with <code>./gradlew :app:testDebugUnitTest --tests "com.surnameservers.ssh.ssh.PortForwardingEngineIntegrationTest"</code>. Then run the same matrix against real OpenSSH and complete device acceptance. Android GitHub Actions produces debug APK artifacts only when manually dispatched against the intended branch; CircleCI Android CI is restricted to `main`. Verify the actual artifact and tested commit from each successful run.
 
 ### PR #32 integration-test expansion (2026-12-29)
 

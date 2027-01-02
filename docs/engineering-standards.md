@@ -39,15 +39,33 @@ Adopt and configure:
 
 Do not add multiple overlapping formatters or linters without a demonstrated need. Pin tool versions and keep configuration in the repository.
 
-**Current repository reality:** the checked-in Android CI workflow currently runs Android Lint, unit tests, and a debug build. Detekt, Spotless/ktlint, dependency vulnerability scanning, and instrumented GrapheneOS/device tests are standards to adopt, not currently configured CI gates. Do not report them as running until the corresponding tasks/workflows exist.
+**Current repository reality:** the checked-in Android CI workflow currently runs Android Lint (`:app:lintDebug`), unit tests, and a debug build. Android Lint does not replace Kotlin formatting or general Kotlin static analysis. Detekt, Spotless/ktlint, dependency vulnerability scanning, and instrumented GrapheneOS/device tests are standards to adopt, not currently configured CI gates. Do not report them as running until the corresponding tasks/workflows exist.
+
+### Linting policy
+
+Treat linting as three distinct checks; do not call the existing Android Lint task comprehensive Kotlin linting:
+
+1. **Android Lint** (`:app:lintDebug`) — Android API compatibility, manifest/resource issues, accessibility and platform correctness. Keep it enabled and make new errors fail CI.
+2. **Kotlin formatting/style** — add one formatter/checker, preferably Spotless with a pinned ktlint engine. Configure a deterministic repository-wide style and run `spotlessCheck` in CI; provide `spotlessApply` for local remediation. Do not run competing formatters.
+3. **Kotlin static analysis** — add Detekt with a pinned version and checked-in configuration, then run `detekt` (or the module-scoped task) in CI. Start with a deliberate baseline if legacy findings exist; do not hide new findings by expanding the baseline indiscriminately.
+
+For all three checks:
+- Pin plugin and engine versions; do not use dynamic versions.
+- Keep configuration and any baseline in version control.
+- Make CI fail on new violations; do not use blanket exclusions for production source.
+- Require a narrowly scoped suppression with a reason and, where relevant, an issue reference. Prefer fixing the code over suppressing a rule.
+- Keep generated code and build output excluded by explicit, narrow patterns; do not exclude whole source packages to get a green build.
+- Document local commands and report which tasks actually ran.
+
+These formatter and Detekt checks are **proposed quality gates, not currently installed or executed**. Add their Gradle plugins/dependencies and CI tasks in a separate reviewed implementation change before describing them as enforced.
 
 Once configured, CI should run at minimum:
 
-- formatting check;
-- static analysis;
-- Android lint;
-- unit tests;
-- debug build.
+- formatting check (`spotlessCheck`);
+- Kotlin static analysis (`detekt`);
+- Android lint (`:app:lintDebug`);
+- unit tests (`:app:testDebugUnitTest`);
+- debug build (`:app:assembleDebug`).
 
 Instrumented tests should run on an emulator/device in an appropriate CI lane and on supported GrapheneOS devices before release. Record which API level, device model, OS build, and hardware authenticator were actually tested.
 

@@ -37,10 +37,13 @@ import java.security.PublicKey
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -110,9 +113,10 @@ internal object SshjAlgorithmPolicy {
         config.setCipherFactories(orderedCiphers)
 
         val availableKeyExchanges = config.getKeyExchangeFactories()
+        // Compatibility mode deliberately avoids every X25519-based exchange.
+        // SSHJ's JDK XDH provider fails during Curve25519DH.computeK on supported
+        // Android/JVM runtimes; retain NIST ECDH and finite-field DH instead.
         val preferredClassicalKexNames = listOf(
-            "curve25519-sha256",
-            "curve25519-sha256@libssh.org",
             "ecdh-sha2-nistp256",
             "ecdh-sha2-nistp384",
             "ecdh-sha2-nistp521",
@@ -121,8 +125,10 @@ internal object SshjAlgorithmPolicy {
         )
         val extInfo = ExtInfoClientFactory()
         val remainingKeyExchanges = availableKeyExchanges.filterNot {
-            it.name in preferredClassicalKexNames ||
-                it.name == "mlkem768x25519-sha256" ||
+            it.name.contains("x25519", ignoreCase = true) ||
+                it.name.contains("curve25519", ignoreCase = true) ||
+                it.name.contains("mlkem", ignoreCase = true) ||
+                it.name in preferredClassicalKexNames ||
                 it.name == extInfo.name
         }
         val selectedKeyExchanges = if (requireHybridKex) {
@@ -523,6 +529,16 @@ private class CbsshTerminalSession(
     private val closed = AtomicBoolean(false)
     private val forwarderLock = Any()
     private val activeForwarders = CopyOnWriteArrayList<SshPortForwardHandle>()
+    private val disconnectMonitor = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        client.disconnectedFlow.first()
+        if (closed.compareAndSet(false, true)) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                stopTrackedForwarders(afterDisconnect = true)
+                runCatching { session.close() }
+                runCatching { client.disconnect() }
+            }
+        }
+    }
 
     private suspend fun track(handle: SshPortForwardHandle): SshPortForwardHandle {
         val added = synchronized(forwarderLock) {
@@ -538,11 +554,19 @@ private class CbsshTerminalSession(
         return handle
     }
 
-    private suspend fun stopTrackedForwarders() {
+    private suspend fun stopTrackedForwarders(afterDisconnect: Boolean = false) {
         val snapshot = synchronized(forwarderLock) {
             activeForwarders.toList().also { activeForwarders.clear() }
         }
-        snapshot.forEach { runCatching { it.stop() } }
+        snapshot.forEach { handle ->
+            if (afterDisconnect && handle is ManagedSshPortForwardHandle) {
+                // The SSH peer is gone; the remote listener no longer exists and no stop
+                // request can be delivered. Local listeners still need explicit teardown.
+                handle.markInactiveAfterDisconnect()
+            } else {
+                runCatching { handle.stop() }
+            }
+        }
     }
 
     override suspend fun startLocalPortForward(
@@ -681,6 +705,7 @@ private class CbsshTerminalSession(
     override suspend fun close() {
         if (!closed.compareAndSet(false, true)) return
         withContext(NonCancellable + Dispatchers.IO) {
+            disconnectMonitor.cancelAndJoin()
             stopTrackedForwarders()
             try {
                 session.close()

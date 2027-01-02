@@ -39,6 +39,12 @@ Avoid dynamic versions and unreviewed binary blobs. Keep dependency versions exp
 
 The repository does not have a Gradle dependency lockfile or Gradle verification metadata. Do not claim transitive dependency locking or dependency verification is enforced.
 
+## Linting contract
+- The only currently configured lint task is Android Lint: `:app:lintDebug`.
+- Android Lint checks Android-specific APIs, resources, manifest declarations, and platform issues; it is not Kotlin formatting or comprehensive Kotlin static analysis.
+- Spotless/ktlint and Detekt are documented desired quality gates, but are not installed or CI-enforced yet. Do not assume their plugins or tasks exist.
+- Any introduction of formatter/static-analysis tooling must pin versions, commit configuration, avoid broad source exclusions, and add the exact check tasks to both the documented local command and GitHub workflow. Keep CircleCI main-only and do not add duplicate paid runs without approval.
+
 ## GitHub Actions
 Preserve:
 - `contents: read` permission.
@@ -56,7 +62,7 @@ Do not weaken checks to resolve a review finding. Review action permissions, sec
 - Use the Android machine image because it supplies the Android SDK; install API 37.2 because the image's preinstalled platform set does not include it.
 - Use the checked-in Gradle Wrapper.
 - Cache only Gradle dependency and wrapper directories, keyed by wrapper and build files.
-- Run CircleCI on `main` only; use GitHub Actions for PR validation to avoid duplicate paid CircleCI runs.
+- Run CircleCI on `main` only. GitHub Actions Android CI is also manual-dispatch-only, not automatic PR validation: a maintainer must select the PR branch under Actions → Android CI → Run workflow. Do not describe it as an automatic PR check.
 - Use Gradle's normal JUnit XML output directory with `store_test_results`. Do not use Smarter Testing/test-suite splitting unless there is a measured need and the additional cost is approved.
 - Preserve APK and build-report artifacts.
 
@@ -69,6 +75,14 @@ The Android workflow runs:
 - Debug APK artifact upload.
 
 Do not report Detekt, ktlint/Spotless, dependency vulnerability scanning, instrumentation tests, or GrapheneOS device tests as existing CI gates until configured and run.
+
+## Pre-merge verification
+- Select the exact PR head branch in the manual Android CI workflow and wait for the complete job to finish.
+- Require successful application-identity checks, lint, all unit tests, and debug APK assembly; artifact upload alone is not a pass.
+- If Android Lint fails, reproduce it locally with `./gradlew :app:lintDebug --stacktrace`. Inspect `app/build/reports/lint-results-debug.html` and, when present, `app/build/reports/lint-results-debug.xml`; use the task output to confirm the actual report path if the variant or Android Gradle Plugin changes. Inspect JUnit XML for test failures. Do not weaken tests or lint rules to make CI green.
+- Confirm the uploaded APK is non-empty and corresponds to the tested commit. Record the commit SHA and artifact/run URL.
+- CircleCI runs only on `main`; do not trigger it for feature branches or PRs.
+- GitHub branch protection/required checks must be verified in repository settings; a manually dispatched workflow does not automatically become a required PR status check.
 
 ## Documentation
 Keep README and implementation status aligned with actual code. Distinguish planned, preview-only, implemented, tested, runtime-integrated, and physically verified behavior. Do not turn product requirements into claims that a feature is implemented.

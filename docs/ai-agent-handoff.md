@@ -8,7 +8,7 @@ Build a polished, secure, local-first native Android SSH client for GrapheneOS-f
 
 The consumer-facing application name is **SSH**. The company/publisher name is **surNameServers**. The repository is `surNameServers/SSH`. The approved Android namespace and application ID are `com.surnameservers.ssh`; do not revert or independently rename this identity. GrapheneOS is the target operating system, not application branding.
 
-## 2. Read these documents first
+## 2. Agent entry points and read these documents first
 
 Required before implementation:
 1. [Project rules](rules.md)
@@ -20,7 +20,7 @@ Required before implementation:
 7. [Decision log](decision-log.md)
 8. [SSH engine evaluation](ssh-engine-evaluation.md) for SSH, FIDO, terminal, or cryptography work.
 
-Use the README as an index, not as a replacement for these specifications.
+Use the root [`AGENTS.md`](../AGENTS.md) as the repository-wide entry point and the README as an index, not as a replacement for these specifications. Read the relevant `.ai/instructions/` file for the type of work being performed.
 
 ## 3. Source-of-truth hierarchy
 
@@ -91,7 +91,8 @@ During implementation:
 - Do not install dependencies, change external systems, deploy, publish releases, or perform destructive actions unless explicitly authorized.
 
 Before completion:
-- Run focused checks, then lint/unit/build or other proportionate checks.
+- Run focused checks, then lint/unit/build or other proportionate checks. The currently configured lint task is Android Lint (`:app:lintDebug`); it does not provide Kotlin formatting or Detekt analysis. Spotless/ktlint and Detekt are documented future gates, not available tasks until explicitly installed.
+- For a PR, manually dispatch `.github/workflows/android.yml` against the exact PR branch. It does not run automatically on pull requests. CircleCI is main-only; never trigger it on a PR branch.
 - Inspect the integrated diff for secrets, accidental API changes, generated noise, and unrelated edits.
 - Map each acceptance criterion to direct evidence.
 - Update docs and implementation status accurately.
