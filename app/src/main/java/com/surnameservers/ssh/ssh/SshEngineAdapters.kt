@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -526,6 +527,16 @@ private class CbsshTerminalSession(
     private val closed = AtomicBoolean(false)
     private val forwarderLock = Any()
     private val activeForwarders = CopyOnWriteArrayList<SshPortForwardHandle>()
+    private val disconnectMonitor = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        client.disconnectedFlow.first()
+        if (closed.compareAndSet(false, true)) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                stopTrackedForwarders(afterDisconnect = true)
+                runCatching { session.close() }
+                runCatching { client.disconnect() }
+            }
+        }
+    }
 
     private suspend fun track(handle: SshPortForwardHandle): SshPortForwardHandle {
         val added = synchronized(forwarderLock) {
@@ -541,11 +552,19 @@ private class CbsshTerminalSession(
         return handle
     }
 
-    private suspend fun stopTrackedForwarders() {
+    private suspend fun stopTrackedForwarders(afterDisconnect: Boolean = false) {
         val snapshot = synchronized(forwarderLock) {
             activeForwarders.toList().also { activeForwarders.clear() }
         }
-        snapshot.forEach { runCatching { it.stop() } }
+        snapshot.forEach { handle ->
+            if (afterDisconnect && handle is ManagedSshPortForwardHandle) {
+                // The SSH peer is gone; the remote listener no longer exists and no stop
+                // request can be delivered. Local listeners still need explicit teardown.
+                handle.markInactiveAfterDisconnect()
+            } else {
+                runCatching { handle.stop() }
+            }
+        }
     }
 
     override suspend fun startLocalPortForward(
@@ -683,6 +702,7 @@ private class CbsshTerminalSession(
 
     override suspend fun close() {
         if (!closed.compareAndSet(false, true)) return
+        disconnectMonitor.cancelAndJoin()
         withContext(NonCancellable + Dispatchers.IO) {
             stopTrackedForwarders()
             try {
