@@ -16,7 +16,7 @@ class ThemePaletteTest {
     @Test
     fun everyProfileDefinesValidMaterialColorTokens() {
         AppThemeCatalog.forEach { profile ->
-            assertTrue("${profile.name} must document its palette source", profile.source.isNotBlank())
+            assertTrue(profile.source.isNotBlank(), "${profile.name} must document its palette source")
             listOf(profile.light, profile.dark).forEach { palette ->
                 listOf(
                     palette.primary,
@@ -34,10 +34,10 @@ class ThemePaletteTest {
                     palette.outline,
                     palette.error
                 ).forEach { token ->
-                    assertTrue("${profile.name} contains invalid color token: $token", Regex("^#[0-9A-Fa-f]{6}$").matches(token))
+                    assertTrue(Regex("^#[0-9A-Fa-f]{6}$").matches(token), "${profile.name} contains invalid color token: $token")
                 }
             }
-            assertFalse("${profile.name} must define distinct light and dark backgrounds", profile.light.background.equals(profile.dark.background, ignoreCase = true))
+            assertFalse(profile.light.background.equals(profile.dark.background, ignoreCase = true), "${profile.name} must define distinct light and dark backgrounds")
         }
     }
 

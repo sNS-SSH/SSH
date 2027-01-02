@@ -1,6 +1,7 @@
 package com.surnameservers.ssh.security
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class VaultKnownHostsStoreIdentityTest {
@@ -23,8 +24,10 @@ class VaultKnownHostsStoreIdentityTest {
         assertEquals("2001:db8::1:2222", VaultKnownHostsStore.canonicalHostIdentity("2001:db8::1:2222"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun rejectsOutOfRangePorts() {
-        VaultKnownHostsStore.canonicalHostIdentity("bastion.example.com:65536")
+        assertThrows(IllegalArgumentException::class.java) {
+            VaultKnownHostsStore.canonicalHostIdentity("bastion.example.com:65536")
+        }
     }
 }

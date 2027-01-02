@@ -7,13 +7,13 @@ class ConnectionValidatorTest {
     @Test fun acceptsDnsIpv4AndIpv6Addresses() {
         listOf("server.example.com","192.0.2.10","2001:db8::1","::1",
             "2001:db8:0:0:0:0:0:1","::ffff:192.0.2.1").forEach {
-            assertTrue("Expected valid: $it",ConnectionValidator.isValidAddress(it))
+            assertTrue(ConnectionValidator.isValidAddress(it), "Expected valid: $it")
         }
     }
     @Test fun rejectsMalformedAddressesWithoutDnsLookup() {
         listOf("","bad host","-bad.example","256.1.1.1","192.168.1","2001:::1",
             "a..b","host.example/","1:2:3:4:5:6:7:8:",":1:2:3:4:5:6:7:8"," :1:2:3:4:5:6:7:8").forEach {
-            assertFalse("Expected invalid: $it",ConnectionValidator.isValidAddress(it))
+            assertFalse(ConnectionValidator.isValidAddress(it), "Expected invalid: $it")
         }
     }
     @Test fun rejectsMalformedIpv4TailsAndSignedOctets() {
@@ -24,7 +24,7 @@ class ConnectionValidatorTest {
             "192。0。2。999",
             "::１",
         ).forEach {
-            assertFalse("Expected invalid: $it", ConnectionValidator.isValidAddress(it))
+            assertFalse(ConnectionValidator.isValidAddress(it), "Expected invalid: $it")
         }
         assertTrue(ConnectionValidator.isValidAddress("::192.0.2.1"))
         assertTrue(ConnectionValidator.isValidAddress("::ffff:192.0.2.1"))

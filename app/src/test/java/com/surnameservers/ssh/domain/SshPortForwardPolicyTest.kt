@@ -82,9 +82,9 @@ class SshPortForwardPolicyTest {
     @Test
     fun rejectsMalformedDestinationAddressesWithoutDnsLookup() {
         listOf("bad host", "https://example.com", "host/path", "256.1.1.1", "2001:::1").forEach { invalid ->
-            assertThrows("$invalid must be rejected", IllegalArgumentException::class.java) {
+            assertThrows(IllegalArgumentException::class.java, {
                 SshPortForwardPolicy.validate(rule(targetHost = invalid))
-            }
+            }, "$invalid must be rejected")
         }
         listOf("example.com", "service.internal", "192.0.2.10", "2001:db8::10").forEach { valid ->
             SshPortForwardPolicy.validate(rule(targetHost = valid))
