@@ -6,10 +6,10 @@ run: |
   for atom in << test.atoms >>; do
     ARGS="$ARGS --tests $atom"
   done
-  gradle --no-daemon --stacktrace :app:testDebugUnitTest $ARGS
+  ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest $ARGS
 
-  # Gradle writes JUnit XML under its task output directory. Smarter Testing
-  # requires the reports to be copied into the per-run directory it provides.
+  # Gradle writes JUnit XML under its test task output directory. Smarter Testing
+  # requires the reports in the per-run directory it provides.
   GRADLE_REPORT_DIR="app/build/test-results/testDebugUnitTest"
   CIRCLECI_REPORT_DIR="<< outputs.junit-directory >>"
   mkdir -p "$CIRCLECI_REPORT_DIR"
