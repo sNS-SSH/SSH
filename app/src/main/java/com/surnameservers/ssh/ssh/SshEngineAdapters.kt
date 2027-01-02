@@ -934,11 +934,15 @@ private class SshjTerminalSession(
             DisconnectListener { _, _ ->
                 disconnectScope.launch {
                     if (closed.compareAndSet(false, true)) {
-                        withContext(NonCancellable + Dispatchers.IO) {
-                            stopTrackedForwarders(afterDisconnect = true)
-                            runCatching { shell.close() }
-                            runCatching { sshSession.close() }
-                            runCatching { client.disconnect() }
+                        try {
+                            withContext(NonCancellable + Dispatchers.IO) {
+                                stopTrackedForwarders(afterDisconnect = true)
+                                runCatching { shell.close() }
+                                runCatching { sshSession.close() }
+                                runCatching { client.disconnect() }
+                            }
+                        } finally {
+                            disconnectScope.cancel()
                         }
                     }
                 }
@@ -966,8 +970,9 @@ private class SshjTerminalSession(
         }
         snapshot.forEach { handle ->
             if (afterDisconnect && handle is ManagedSshPortForwardHandle) {
-                // A remote listener disappears with the SSH transport; sending a cancel request
-                // after disconnect is impossible. Local listeners still require explicit stop.
+                // Stop the app-owned accepted-channel/socket registry first. The remote cancel
+                // request will fail on a dead transport, so force the handle inactive afterward.
+                runCatching { handle.stop() }
                 handle.markInactiveAfterDisconnect()
             } else {
                 runCatching { handle.stop() }
