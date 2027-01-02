@@ -67,7 +67,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation(platform("org.junit:junit-bom:5.14.2"))
     testImplementation("org.junit.jupiter:junit-jupiter")
-    // Robolectric's runner-based tests remain supported through JUnit Vintage during migration.
+    // Compile-time JUnit 4 API is still required by the two RobolectricTestRunner tests.
+    testImplementation("junit:junit:4.13.2")
+    // Vintage executes those legacy Robolectric tests on the JUnit Platform.
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.apache.sshd:sshd-core:2.21.0")
