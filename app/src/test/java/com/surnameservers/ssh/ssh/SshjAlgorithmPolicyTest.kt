@@ -29,14 +29,14 @@ class SshjAlgorithmPolicyTest {
     }
 
     @Test
-    fun `classical key exchange excludes hybrid ML-KEM when compatibility mode is selected`() {
+    fun `classical key exchange excludes X25519 when compatibility mode is selected`() {
         val config = DefaultConfig()
 
         SshjAlgorithmPolicy.configure(config, requireHybridKex = false)
 
         val actualNames = config.getKeyExchangeFactories().map { it.name }
-        assertFalse("mlkem768x25519-sha256" in actualNames)
-        assertTrue("curve25519-sha256" in actualNames)
+        assertFalse(actualNames.any { it.contains("x25519") || it.contains("curve25519") })
+        assertTrue("ecdh-sha2-nistp256" in actualNames)
         assertTrue("ext-info-c" in actualNames)
     }
 
